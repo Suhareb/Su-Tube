@@ -84,7 +84,8 @@ object Inbox {
         cleared += p.getStringSet("inbox_cleared", emptySet()).orEmpty()
     }
 
-    private fun keyOf(item: InboxItem) = "${item.videoId}|${item.text}"
+    // Per account: what one account marked read or cleared isn't the other's.
+    private fun keyOf(item: InboxItem) = "${Account.currentId()}|${item.videoId}|${item.text}"
 
     /** Unread on YouTube and not marked read here. */
     fun isUnread(item: InboxItem): Boolean = readVersion >= 0 && item.unread && keyOf(item) !in locallyRead

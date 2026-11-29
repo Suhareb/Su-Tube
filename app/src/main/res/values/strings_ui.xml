@@ -276,4 +276,9 @@
     <string name="posts_search_hint" translatable="false">Search posts or a channel</string>
     <string name="posts_none_match_title" translatable="false">No posts match</string>
     <string name="posts_none_match_body" translatable="false">Try another time range or search.</string>
+    <string name="accounts_title" translatable="false">Accounts</string>
+    <string name="accounts_add" translatable="false">Add another account</string>
+    <string name="accounts_add_line" translatable="false">Sign in with a second Google account and switch between them</string>
+    <string name="accounts_active" translatable="false">Signed in</string>
+    <string name="accounts_remove" translatable="false">Sign this account out</string>
 </resources>

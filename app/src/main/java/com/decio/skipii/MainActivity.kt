@@ -607,6 +607,8 @@ fun SkipiiApp() {
             LocalVideoMenu provides { optionsFor = it },
             LocalChannelOpener provides { url -> showChannel(url) },
             LocalVideoOpener provides { video -> openVideo(video) },
+            LocalSignIn provides { signingIn = true },
+            LocalAccountChanged provides { lib.reset(); player.refreshAccountState() },
             LocalCommentsOpener provides { target -> player.expanded = false; settingsOpen = false; commentTarget = target },
             LocalSeek provides { ms -> player.seekTo(ms) },
             LocalPlaybackPosition provides { player.positionMs },

@@ -20,6 +20,10 @@ import kotlin.random.Random
 @Immutable
 data class Profile(val name: String, val handle: String?, val avatar: String?)
 
+/** A signed-in account that isn't the active one. */
+@Immutable
+data class OtherAccount(val id: String, val profile: Profile)
+
 @Immutable
 data class PlaylistRef(val id: String, val title: String, val thumbnail: String?, val subtitle: String?)
 
@@ -122,6 +126,26 @@ object Account {
         private set
     val signedIn get() = profile != null
 
+    /** The accounts signed in besides the active one (each switchable), in the order they were added. */
+    var others by mutableStateOf<List<OtherAccount>>(emptyList())
+        private set
+
+    /** Counts up whenever the active account changes (sign-in, a switch, sign-out). */
+    var session by mutableStateOf(0)
+        private set
+
+    /** What is kept of an account that isn't the active one: its session, ready to take over. */
+    private class AccountSlot(val id: String, val profile: Profile, val cookies: String, val clientVersion: String, val visitor: String?)
+
+    private val parked = LinkedHashMap<String, AccountSlot>()
+    private var parkedStore: SecureStore? = null
+
+    /** The account's identity: its @handle, else its name. */
+    private fun idOf(p: Profile) = p.handle?.takeIf { it.isNotBlank() } ?: p.name
+
+    /** The active account's identity (blank when signed out). */
+    internal fun currentId(): String = profile?.let { idOf(it) }.orEmpty()
+
     private var store: SecureStore? = null
     private val cookies = linkedMapOf<String, String>()
     private var clientVersion = FALLBACK_CLIENT_VERSION
@@ -136,6 +160,83 @@ object Account {
         if (name != null && cookies.containsKey("SAPISID")) {
             profile = Profile(name, s.get(KEY_HANDLE), s.get(KEY_AVATAR))
         }
+        parkedStore = SecureStore(context, "accounts")
+        loadParked()
+    }
+
+    private fun saveParked() {
+        val array = JSONArray()
+        parked.values.forEach { a ->
+            array.put(
+                JSONObject().put("id", a.id).put("name", a.profile.name).put("handle", a.profile.handle)
+                    .put("avatar", a.profile.avatar).put("cookies", a.cookies).put("cv", a.clientVersion).put("visitor", a.visitor),
+            )
+        }
+        parkedStore?.put(KEY_PARKED, array.toString())
+        others = parked.values.map { OtherAccount(it.id, it.profile) }
+    }
+
+    private fun loadParked() {
+        val raw = parkedStore?.get(KEY_PARKED) ?: return
+        runCatching {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                val id = o.getString("id")
+                parked[id] = AccountSlot(
+                    id,
+                    Profile(o.getString("name"), o.optString("handle").ifBlank { null }, o.optString("avatar").ifBlank { null }),
+                    o.getString("cookies"), o.optString("cv").ifBlank { FALLBACK_CLIENT_VERSION }, o.optString("visitor").ifBlank { null },
+                )
+            }
+        }
+        others = parked.values.map { OtherAccount(it.id, it.profile) }
+    }
+
+    private fun snapshot(): AccountSlot? {
+        val p = profile ?: return null
+        return AccountSlot(idOf(p), p, cookieHeader(), clientVersion, visitorData)
+    }
+
+    /** What belongs to the account being left, so the next one starts clean (it is read again for the new one). */
+    private fun resetAccountState() {
+        Inbox.clear()
+        PostsFeed.clear()
+        Bells.clear()
+    }
+
+    /** Makes [slot] the active account: its session becomes the one requests use. */
+    private fun activate(slot: AccountSlot) {
+        resetAccountState()
+        synchronized(cookies) {
+            cookies.clear()
+            parseCookieHeader(slot.cookies, cookies)
+        }
+        clientVersion = slot.clientVersion
+        visitorData = slot.visitor
+        persistCookies()
+        store?.apply {
+            put(KEY_CLIENT_VERSION, slot.clientVersion); put(KEY_VISITOR, slot.visitor)
+            put(KEY_NAME, slot.profile.name); put(KEY_HANDLE, slot.profile.handle); put(KEY_AVATAR, slot.profile.avatar)
+        }
+        profile = slot.profile
+        session++
+    }
+
+    /** Switches to another signed-in account (one of [others]); the current one stays signed in, parked. */
+    fun switchTo(id: String) {
+        val target = parked[id] ?: return
+        val current = snapshot()
+        parked.remove(id)
+        if (current != null) parked[current.id] = current
+        saveParked()
+        activate(target)
+    }
+
+    /** Signs a parked account out (its session is simply dropped). */
+    fun removeOther(id: String) {
+        parked.remove(id)
+        saveParked()
     }
 
     /** True once the WebView's cookies prove a completed YouTube sign-in. */
@@ -146,6 +247,8 @@ object Account {
 
     /** Takes over the WebView session: stores the cookies, then loads the account's name. */
     suspend fun completeSignIn(cookieHeader: String) = withContext(Dispatchers.IO) {
+        // Signed in already: that account is kept (parked) when this is a different one.
+        val previous = snapshot()
         synchronized(cookies) {
             cookies.clear()
             parseCookieHeader(cookieHeader, cookies)
@@ -169,18 +272,34 @@ object Account {
         store?.apply {
             put(KEY_NAME, p.name); put(KEY_HANDLE, p.handle); put(KEY_AVATAR, p.avatar)
         }
-        withContext(Dispatchers.Main) { profile = p }
+        withContext(Dispatchers.Main) {
+            val newId = idOf(p)
+            if (previous != null && previous.id != newId) {
+                resetAccountState()
+                parked[previous.id] = previous
+            }
+            parked.remove(newId)
+            saveParked()
+            profile = p
+            session++
+        }
     }
 
+    /** Signs the active account out; another signed-in account (if any) takes over, else it is signed out entirely. */
     fun signOut() {
-        Inbox.clear()
-        PostsFeed.clear()
+        resetAccountState()
         synchronized(cookies) { cookies.clear() }
         store?.clear()
         profile = null
-        // The bells are the account's; signed out there are none (and no new-video notifications).
-        Bells.clear()
         android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() }
+        val next = parked.values.firstOrNull()
+        if (next != null) {
+            parked.remove(next.id)
+            saveParked()
+            activate(next)
+        } else {
+            session++
+        }
     }
 
     /** youtube.com embeds the current web client version; requests with a stale one get odd results. */
@@ -257,6 +376,7 @@ object Account {
     private const val KEY_NAME = "name"
     private const val KEY_HANDLE = "handle"
     private const val KEY_AVATAR = "avatar"
+    private const val KEY_PARKED = "parked"
 }
 
 /**

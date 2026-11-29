@@ -1,5 +1,6 @@
 package com.decio.skipii
 
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -642,7 +643,19 @@ private fun LibraryHero(onSettings: () -> Unit) {
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ChannelAvatar(profile.avatar, profile.name, size = 88)
+        // The picture opens the accounts: switch between them or add one.
+        var accountsOpen by remember { mutableStateOf(false) }
+        Box(Modifier.pressable(pressedScale = 0.96f) { accountsOpen = true }) {
+            ChannelAvatar(profile.avatar, profile.name, size = 88)
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SwapHoriz, stringResource(R.string.accounts_title), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (accountsOpen) AccountSwitcherSheet(onDismiss = { accountsOpen = false })
         Spacer(Modifier.height(10.dp))
         // A different greeting for the time of day, and one of five ways it appears, picked each time the Library opens.
         val pick = remember { kotlin.random.Random.nextInt(5) }

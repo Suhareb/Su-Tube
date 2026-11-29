@@ -88,7 +88,7 @@ object ActivityAlerts {
         }
     }
 
-    private fun keyOf(item: InboxItem) = "${item.videoId}|${item.commentId}|${item.text}"
+    private fun keyOf(item: InboxItem) = "${Account.currentId()}|${item.videoId}|${item.commentId}|${item.text}"
 
     /** One pass: reads the notifications and posts the new ones of the kinds switched on. */
     suspend fun check(context: Context) {
@@ -96,11 +96,12 @@ object ActivityAlerts {
         val items = Inbox.fetchNow()
         val store = context.getSharedPreferences("activity_alerts", Context.MODE_PRIVATE)
         val keys = items.map { keyOf(it) }
-        val seen = store.getStringSet("seen", null)
-        if (seen == null) {
-            // The first pass only notes what's there.
-            store.edit().putStringSet("seen", keys.toSet()).apply()
-            Log.i(TAG, "alerts: first pass, ${keys.size} noted")
+        val seen = store.getStringSet("seen", null) ?: emptySet()
+        // The first pass for an account (the first ever, or the first since it was added) only notes what's there.
+        val prefix = Account.currentId() + "|"
+        if (seen.none { it.startsWith(prefix) }) {
+            store.edit().putStringSet("seen", (keys + seen).distinct().take(600).toSet()).apply()
+            Log.i(TAG, "alerts: first pass for this account, ${keys.size} noted")
             return
         }
         var sent = 0
@@ -111,7 +112,7 @@ object ActivityAlerts {
             if (sent >= MAX_PER_PASS) break
             if (notify(context, item, kind)) sent++
         }
-        store.edit().putStringSet("seen", (keys + seen).distinct().take(300).toSet()).apply()
+        store.edit().putStringSet("seen", (keys + seen).distinct().take(600).toSet()).apply()
         Log.i(TAG, "alerts: ${keys.size} read, $sent posted")
     }
 

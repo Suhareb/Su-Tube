@@ -1,5 +1,6 @@
 package com.decio.skipii
 
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Forum
 import android.Manifest
 import android.content.Intent
@@ -1926,6 +1927,37 @@ private fun AccountPage(onSignIn: () -> Unit, onSignedOut: () -> Unit) {
                     Text(stringResource(R.string.settings_sync_note), color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
+        }
+    }
+
+    // The other accounts signed in, each a tap away, and a way to add one.
+    val changed = LocalAccountChanged.current
+    val others = Account.others
+    if (profile != null) Spacer(Modifier.height(14.dp))
+    if (profile != null) Joined(others.size + 1) { i, shape ->
+        if (i < others.size) {
+            val other = others[i]
+            SettingBox("account-" + other.id, shape) {
+                Row(
+                    Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) { Account.switchTo(other.id); changed() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChannelAvatar(other.profile.avatar, other.profile.name, size = 40)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(other.profile.name, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        other.profile.handle?.let { Text(it, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1) }
+                    }
+                    Box(Modifier.size(40.dp).pressable { Account.removeOther(other.id) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.accounts_remove), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        } else {
+            LinkSetting(
+                "add_account", shape, Icons.Rounded.PersonAdd,
+                stringResource(R.string.accounts_add), stringResource(R.string.accounts_add_line),
+            ) { onSignIn() }
         }
     }
 }
