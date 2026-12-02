@@ -1,5 +1,6 @@
 package com.decio.skipii
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.text.SpanStyle
@@ -31,6 +32,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -406,6 +408,7 @@ fun LibraryScreen(
     var historyOpen by rememberSaveable { mutableStateOf(false) }
     var historyQuery by rememberSaveable { mutableStateOf("") }
     val columns = gridColumns()
+    val openShorts = LocalShortsOpener.current
     // Expanded History pins the page title, the History heading with Show less, and the search box above the
     // list: they never scroll away, and only the videos move beneath them.
     val pinHistory = signedIn && historyOpen && lib.history.videos.isNotEmpty()
@@ -491,8 +494,10 @@ fun LibraryScreen(
                 val all = lib.history.videos.distinctBy { it.id }
                 val query = historyQuery.trim()
                 val matches = if (query.isEmpty()) all else all.filter { it.title.contains(query, ignoreCase = true) || it.channel.contains(query, ignoreCase = true) }
-                videoCards(matches, columns, onOpen)
-                if (query.isNotEmpty() && matches.isEmpty() && !lib.history.hasMore && !lib.history.loading) item(key = "historyNoMatch") {
+                historyByDay(matches, query, columns, onOpen, openShorts)
+                if (query.isNotEmpty() && matches.isEmpty() && HistorySections.shorts.none { it.item.title.contains(query, ignoreCase = true) } &&
+                    !lib.history.hasMore && !lib.history.loading
+                ) item(key = "historyNoMatch") {
                     Text(
                         stringResource(R.string.ui_history_no_match),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
@@ -629,6 +634,61 @@ private fun AnimatedGreeting(text: String, effect: Int) {
                 ),
             )
             Text(text, style = style, maxLines = 2)
+        }
+    }
+}
+
+/** Opens a list of shorts at one of them (Shorts' own view, going on from there). Provided by the shell. */
+val LocalShortsOpener = androidx.compose.runtime.staticCompositionLocalOf<(List<VideoItem>, Int) -> Unit> { { _, _ -> } }
+
+/**
+ * The expanded history by the day it was watched, as YouTube lists it: a heading ("Today", "Yesterday", a weekday or a
+ * date), that day's videos as cards, then its shorts as a row of their own.
+ */
+private fun LazyListScope.historyByDay(
+    videos: List<VideoItem>, query: String, columns: Int,
+    onOpen: (VideoItem) -> Unit, onOpenShorts: (List<VideoItem>, Int) -> Unit,
+) {
+    val order = HistorySections.order
+    // Watched here just now, with no heading from YouTube yet: under the first (the latest) day.
+    val firstDay = order.firstOrNull() ?: "Today"
+    val byDay = LinkedHashMap<String, MutableList<VideoItem>>()
+    videos.forEach { v -> byDay.getOrPut(HistorySections.dateOf(v.id) ?: firstDay) { mutableListOf() } += v }
+    val shortsByDay = LinkedHashMap<String, MutableList<VideoItem>>()
+    HistorySections.shorts.forEach { s ->
+        if (query.isEmpty() || s.item.title.contains(query, ignoreCase = true)) shortsByDay.getOrPut(s.date) { mutableListOf() } += s.item
+    }
+    val days = (order + byDay.keys + shortsByDay.keys).distinct().filter { it in byDay || it in shortsByDay }
+    days.forEach { day ->
+        item(key = "day-$day") {
+            Text(
+                day, fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+            )
+        }
+        byDay[day]?.let { videoCards(it, columns, onOpen) }
+        shortsByDay[day]?.let { row -> item(key = "shorts-$day") { HistoryShortsRow(row, onOpenShorts) } }
+    }
+}
+
+/** One day's shorts: small tall cards in a row; a tap opens Shorts at that one. */
+@Composable
+private fun HistoryShortsRow(shorts: List<VideoItem>, onOpenShorts: (List<VideoItem>, Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Tab.Shorts.selectedIcon, null, tint = c.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.app_tab_shorts), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            itemsIndexed(shorts, key = { _, s -> "hs-" + s.id }) { index, short ->
+                Column(Modifier.width(112.dp).pressable(pressedScale = 0.96f) { onOpenShorts(shorts, index) }) {
+                    Thumbnail(short.thumbnail, Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp)), radius = 14)
+                    Spacer(Modifier.height(6.dp))
+                    Text(short.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

@@ -530,7 +530,29 @@ object InnerTube {
         val body = if (next != null) JSONObject().put("continuation", next) else JSONObject().put("browseId", "FEsubscriptions")
         parseSubscriptionsFeed(post("browse", body))
     }
-    suspend fun history(next: String? = null) = browse("FEhistory", next)
+    suspend fun history(next: String? = null): FeedPage = withContext(Dispatchers.IO) {
+        val root = post("browse", if (next != null) JSONObject().put("continuation", next) else JSONObject().put("browseId", "FEhistory"))
+        noteHistoryDays(root, first = next == null)
+        parseFeed(root)
+    }
+
+    /**
+     * Remembers the day heading each history video sat under, and the shorts under it (parseFeed leaves shorts out):
+     * see [HistorySections]. A first page starts the record afresh.
+     */
+    private fun noteHistoryDays(root: JSONObject, first: Boolean) {
+        if (first) HistorySections.reset()
+        root.walk { key, obj ->
+            if (key != "itemSectionRenderer") return@walk
+            val day = obj.optJSONObject("header")?.optJSONObject("itemSectionHeaderRenderer")?.text("title")?.takeIf { it.isNotBlank() }
+                ?: return@walk
+            val shorts = LinkedHashMap<String, VideoItem>()
+            obj.walk { k, o ->
+                if (k == "shortsLockupViewModel" || k == "reelItemRenderer") parseShortLockup(o)?.let { shorts.putIfAbsent(it.id, it) }
+            }
+            HistorySections.add(day, parseFeed(obj).videos, shorts.values.toList())
+        }
+    }
 
     /** A playlist's videos; anonymous when signed out, so a channel's public playlists open too. */
     suspend fun playlist(id: String, next: String? = null): FeedPage = withContext(Dispatchers.IO) {
@@ -689,19 +711,40 @@ object InnerTube {
      */
     suspend fun shorts(token: String? = null): FeedPage = withContext(Dispatchers.IO) {
         if (token != null) return@withContext parseShorts(postAny("reel/reel_watch_sequence", JSONObject().put("sequenceParams", token)))
+        // Yours first: the shorts YouTube recommends on your Home, then the sequence that follows the last of them.
+        val mine = homeShorts()
+        if (mine.isNotEmpty()) {
+            val page = parseShorts(postAny("reel/reel_watch_sequence", JSONObject().put("sequenceParams", reelSequenceParams(mine.last()))))
+            return@withContext page.copy(videos = mine.map { shortItem(it, null) } + page.videos.filter { it.id !in mine })
+        }
         val seed = shortsSeed() ?: throw IOException("YouTube didn't offer any Shorts right now.")
         val page = parseShorts(postAny("reel/reel_watch_sequence", JSONObject().put("sequenceParams", reelSequenceParams(seed))))
         page.copy(videos = listOf(shortItem(seed, null)) + page.videos.filter { it.id != seed })
     }
 
-    private fun shortsSeed(): String? {
-        if (Account.signedIn) {
-            runCatching { reelIds(post("browse", JSONObject().put("browseId", "FEwhat_to_watch"))).firstOrNull() }
-                .getOrNull()?.let { return it }
+    /**
+     * The shorts on the account's Home: its Shorts shelf on the first page and the next two (the shelf comes and goes
+     * between pages), then, with none there, the shorts the account watched lately. Signed out: none.
+     */
+    private fun homeShorts(): List<String> {
+        if (!Account.signedIn) return emptyList()
+        val ids = LinkedHashSet<String>()
+        runCatching {
+            var root = post("browse", JSONObject().put("browseId", "FEwhat_to_watch"))
+            repeat(3) {
+                ids += reelIds(root)
+                val next = parseFeed(root).next ?: return@runCatching
+                if (ids.size >= 12) return@runCatching
+                root = post("browse", JSONObject().put("continuation", next))
+            }
         }
-        // A different public short each time, so the generic feed doesn't always start the same way.
-        return reelIds(postAny("search", JSONObject().put("query", "shorts"))).take(10).randomOrNull()
+        if (ids.isEmpty()) runCatching { ids += reelIds(post("browse", JSONObject().put("browseId", "FEhistory"))).take(5) }
+        return ids.toList()
     }
+
+    /** The one seed when the account has nothing to start from: a public "shorts" search (then the feed is generic). */
+    private fun shortsSeed(): String? =
+        reelIds(postAny("search", JSONObject().put("query", "shorts"))).take(10).randomOrNull()
 
     /** Every short a response links to (Home's Shorts shelf, search results), in order. */
     private fun reelIds(root: JSONObject): List<String> {

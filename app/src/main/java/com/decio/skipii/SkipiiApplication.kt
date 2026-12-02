@@ -56,14 +56,27 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         // Objects that hold Compose state are first touched here, on the main thread and outside any composition.
         // Created for the first time inside one, a state can't be read from another snapshot afterwards (the
         // "created after the snapshot was taken" crash that BotCheck.waiting hit on opening the player).
-        listOf<Any?>(BotCheck.waiting, Inbox.unread, RecentWatched.version, WatchSync.status, PlaylistContext.current, BarPrefs.expandedByDefault, PostsFeed.items, PostsFeed.loading, PostsSetting.enabled, ActivityAlerts.enabled)
+        listOf<Any?>(BotCheck.waiting, Inbox.unread, RecentWatched.version, WatchSync.status, PlaylistContext.current, BarPrefs.expandedByDefault, PostsFeed.items, PostsFeed.loading, PostsSetting.enabled, ActivityAlerts.enabled, HistorySections.version)
         // Stream URLs are bound to the network they were fetched on: forget them on a switch.
         getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : android.net.ConnectivityManager.NetworkCallback() {
                 private var last: android.net.Network? = null
+                /** Whether the connection was working (YouTube reachable) the last time we looked. */
+                private var working = true
                 override fun onAvailable(network: android.net.Network) {
                     if (last != null && last != network) StreamCache.invalidateAll()
                     last = network
+                }
+
+                override fun onLost(network: android.net.Network) {
+                    if (network == last) working = false
+                }
+
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    val ok = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    // Back online (the connection now works, having not): a video that failed for want of it tries again.
+                    if (ok && !working) ConnectionRetry.connectionBack()
+                    working = ok
                 }
             },
         )

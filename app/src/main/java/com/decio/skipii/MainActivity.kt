@@ -422,6 +422,12 @@ fun SkipiiApp() {
         }
     }
 
+    // The connection is back: a video that failed for want of it (or on the bot check) tries again.
+    DisposableEffect(player) {
+        ConnectionRetry.hook = { if (player.current != null && player.error != null) player.retry() }
+        onDispose { ConnectionRetry.hook = null }
+    }
+
     /** ‹ / Back on Shorts: to the tab it was opened from, or back to the channel page a short came from. */
     fun leaveShorts() {
         val back = shortsBackTo
@@ -608,6 +614,10 @@ fun SkipiiApp() {
             LocalChannelOpener provides { url -> showChannel(url) },
             LocalVideoOpener provides { video -> openVideo(video) },
             LocalSignIn provides { signingIn = true },
+            LocalShortsOpener provides { shorts, start ->
+                player.expanded = false
+                openShorts(ShortsList(shorts, start, InnerTube.reelSequenceParams(shorts.last().id)) { token -> InnerTube.shorts(token) })
+            },
             LocalAccountChanged provides { lib.reset(); player.refreshAccountState() },
             LocalCommentsOpener provides { target -> player.expanded = false; settingsOpen = false; commentTarget = target },
             LocalSeek provides { ms -> player.seekTo(ms) },

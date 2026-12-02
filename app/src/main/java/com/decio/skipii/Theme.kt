@@ -596,8 +596,45 @@ private fun youTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorSch
     outline = Color(0xFF717171), outlineVariant = Color(0xFF303030),
 )
 
-/** Every pickable theme: YouTube first, then Ledgii's in Ledgii's order. */
-val SKIPII_THEMES = listOf(ThemeChoice("YouTube", SEED_YOUTUBE)) + THEME_CHOICES
+/**
+ * Retro: a music-studio look. Near-black navy panels, deep violet surfaces, neon cyan for what is active and
+ * neon violet for the rest, and yellow for the odd highlight (the light version is the same palette on lavender).
+ */
+const val SEED_RETRO = "#7B2CFF"
+
+private fun retroScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
+    primary = Color(0xFF5B2BD6), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE3DAFF), onPrimaryContainer = Color(0xFF1B0059),
+    secondary = Color(0xFF007C91), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFC6F4FF), onSecondaryContainer = Color(0xFF001F26),
+    tertiary = Color(0xFF8A7400), tertiaryContainer = Color(0xFFFFF3A8), onTertiaryContainer = Color(0xFF211B00),
+    background = Color(0xFFF6F2FF), onBackground = Color(0xFF14092E),
+    surface = Color(0xFFF6F2FF), onSurface = Color(0xFF14092E),
+    surfaceVariant = Color(0xFFE6DEFF), onSurfaceVariant = Color(0xFF4A3C80),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0EAFF),
+    surfaceContainer = Color(0xFFEAE2FF), surfaceContainerHigh = Color(0xFFE2D8FF),
+    surfaceContainerHighest = Color(0xFFD9CEFF),
+    outline = Color(0xFF7B68C0), outlineVariant = Color(0xFFD0C4F7),
+    error = Color(0xFFD6004F),
+) else darkColorScheme(
+    primary = Color(0xFF00E5FF), onPrimary = Color(0xFF00222A),
+    primaryContainer = Color(0xFF3A1C8C), onPrimaryContainer = Color(0xFFCFF8FF),
+    secondary = Color(0xFFB388FF), onSecondary = Color(0xFF1B0040),
+    secondaryContainer = Color(0xFF2B1670), onSecondaryContainer = Color(0xFFE9DEFF),
+    tertiary = Color(0xFFFFE600), onTertiary = Color(0xFF211B00),
+    tertiaryContainer = Color(0xFF4D4400), onTertiaryContainer = Color(0xFFFFF6A0),
+    background = Color(0xFF05030F), onBackground = Color(0xFFE9E4FF),
+    surface = Color(0xFF07041A), onSurface = Color(0xFFE9E4FF),
+    surfaceVariant = Color(0xFF21134F), onSurfaceVariant = Color(0xFFBBAAF2),
+    surfaceContainerLowest = Color(0xFF03010B), surfaceContainerLow = Color(0xFF0D0728),
+    surfaceContainer = Color(0xFF150C3C), surfaceContainerHigh = Color(0xFF1F1254),
+    surfaceContainerHighest = Color(0xFF2B1A72),
+    outline = Color(0xFF7A5CE0), outlineVariant = Color(0xFF34207C),
+    error = Color(0xFFFF4D88),
+)
+
+/** Every pickable theme: YouTube first, Retro next, then Ledgii's in Ledgii's order. */
+val SKIPII_THEMES = listOf(ThemeChoice("YouTube", SEED_YOUTUBE), ThemeChoice("Retro", SEED_RETRO, isNew = true)) + THEME_CHOICES
 
 /** The scheme for a choice, also used to paint the theme picker's swatches. */
 fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
@@ -605,6 +642,8 @@ fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (seedHex.equals(SEED_YOUTUBE, ignoreCase = true)) {
         youTubeScheme(dark)
+    } else if (seedHex.equals(SEED_RETRO, ignoreCase = true)) {
+        retroScheme(dark)
     } else {
         val seedValue = seedHex ?: SEED_CREAM_ROSE
         completeLedgiiScheme(seedValue, seedScheme(seedValue, dark))
