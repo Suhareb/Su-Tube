@@ -474,6 +474,7 @@ fun LibraryScreen(
         val likedVideos = stringResource(R.string.ui_liked_videos)
         val showAll = stringResource(R.string.ui_history_all)
         val continueTitle = stringResource(R.string.ui_continue_watching)
+        val noMatch = stringResource(R.string.ui_history_no_match)
         LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
             if (!signedIn) {
                 item {
@@ -510,6 +511,7 @@ fun LibraryScreen(
                 historyByDay(
                     matches, query, historyKind, columns, onOpen, openShorts,
                     finished = !lib.history.hasMore && !lib.history.loading,
+                    noMatch = noMatch,
                 )
             }
                 if (lib.history.hasMore || lib.history.loading) item(key = "historyMore") {
