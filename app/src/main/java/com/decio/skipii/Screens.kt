@@ -521,7 +521,8 @@ fun LibraryScreen(
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                     }
                 }
-            } else item(key = "history") {
+            } 
+            item(key = "history") {
                 val history = lib.history.videos
                 when {
                     history.isNotEmpty() -> LazyRow(
