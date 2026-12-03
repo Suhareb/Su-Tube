@@ -510,8 +510,8 @@ fun LibraryScreen(
                 historyByDay(
                     matches, query, historyKind, columns, onOpen, openShorts,
                     finished = !lib.history.hasMore && !lib.history.loading,
-                    noMatch = stringResource(R.string.ui_history_no_match),
                 )
+            }
                 if (lib.history.hasMore || lib.history.loading) item(key = "historyMore") {
                     // Composed as it comes into view: the cue for the next page (a search keeps reading on until it finds matches).
                     LaunchedEffect(lib.history.videos.size) { lib.history.loadMore() }
