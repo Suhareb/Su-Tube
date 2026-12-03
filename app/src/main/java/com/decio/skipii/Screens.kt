@@ -407,6 +407,12 @@ fun LibraryScreen(
     // The history row expanded into the whole list ("Show all"), and what's typed in its search box.
     var historyOpen by rememberSaveable { mutableStateOf(false) }
     var historyQuery by rememberSaveable { mutableStateOf("") }
+    // What the expanded history shows: 0 all, 1 videos, 2 shorts, 3 music, 4 podcasts.
+    var historyKind by rememberSaveable { mutableStateOf(0) }
+    val historyKinds = listOf(
+        stringResource(R.string.history_kind_all), stringResource(R.string.history_kind_videos), stringResource(R.string.history_kind_shorts),
+        stringResource(R.string.history_kind_music), stringResource(R.string.history_kind_podcasts),
+    )
     val columns = gridColumns()
     val openShorts = LocalShortsOpener.current
     // Expanded History pins the page title, the History heading with Show less, and the search box above the
@@ -445,6 +451,13 @@ fun LibraryScreen(
                 if (pinHistory) {
                     historyHeader()
                     HistorySearchField(historyQuery) { historyQuery = it }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        items(historyKinds.size) { i -> SearchFilterPill(historyKinds[i], historyKind == i) { historyKind = i } }
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
             }
@@ -494,16 +507,11 @@ fun LibraryScreen(
                 val all = lib.history.videos.distinctBy { it.id }
                 val query = historyQuery.trim()
                 val matches = if (query.isEmpty()) all else all.filter { it.title.contains(query, ignoreCase = true) || it.channel.contains(query, ignoreCase = true) }
-                historyByDay(matches, query, columns, onOpen, openShorts)
-                if (query.isNotEmpty() && matches.isEmpty() && HistorySections.shorts.none { it.item.title.contains(query, ignoreCase = true) } &&
-                    !lib.history.hasMore && !lib.history.loading
-                ) item(key = "historyNoMatch") {
-                    Text(
-                        stringResource(R.string.ui_history_no_match),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    )
-                }
+                historyByDay(
+                    matches, query, historyKind, columns, onOpen, openShorts,
+                    finished = !lib.history.hasMore && !lib.history.loading,
+                    noMatch = stringResource(R.string.ui_history_no_match),
+                )
                 if (lib.history.hasMore || lib.history.loading) item(key = "historyMore") {
                     // Composed as it comes into view: the cue for the next page (a search keeps reading on until it finds matches).
                     LaunchedEffect(lib.history.videos.size) { lib.history.loadMore() }
@@ -646,19 +654,32 @@ val LocalShortsOpener = androidx.compose.runtime.staticCompositionLocalOf<(List<
  * date), that day's videos as cards, then its shorts as a row of their own.
  */
 private fun LazyListScope.historyByDay(
-    videos: List<VideoItem>, query: String, columns: Int,
+    allVideos: List<VideoItem>, query: String, kind: Int, columns: Int,
     onOpen: (VideoItem) -> Unit, onOpenShorts: (List<VideoItem>, Int) -> Unit,
+    finished: Boolean, noMatch: String,
 ) {
+    // Which of the history shows: shorts have rows of their own, and the rest is told apart by what it looks like.
+    val videos = when (kind) {
+        0, 1 -> allVideos
+        3 -> allVideos.filter { historyKindOf(it) == 3 }
+        4 -> allVideos.filter { historyKindOf(it) == 4 }
+        else -> emptyList()
+    }
     val order = HistorySections.order
     // Watched here just now, with no heading from YouTube yet: under the first (the latest) day.
     val firstDay = order.firstOrNull() ?: "Today"
     val byDay = LinkedHashMap<String, MutableList<VideoItem>>()
     videos.forEach { v -> byDay.getOrPut(HistorySections.dateOf(v.id) ?: firstDay) { mutableListOf() } += v }
     val shortsByDay = LinkedHashMap<String, MutableList<VideoItem>>()
-    HistorySections.shorts.forEach { s ->
+    if (kind == 0 || kind == 2) HistorySections.shorts.forEach { s ->
         if (query.isEmpty() || s.item.title.contains(query, ignoreCase = true)) shortsByDay.getOrPut(s.date) { mutableListOf() } += s.item
     }
     val days = (order + byDay.keys + shortsByDay.keys).distinct().filter { it in byDay || it in shortsByDay }
+    if (days.isEmpty() && finished && (query.isNotEmpty() || kind != 0)) {
+        item(key = "historyNoMatch") {
+            Text(noMatch, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+        }
+    }
     days.forEach { day ->
         item(key = "day-$day") {
             Text(
@@ -669,6 +690,23 @@ private fun LazyListScope.historyByDay(
         byDay[day]?.let { videoCards(it, columns, onOpen) }
         shortsByDay[day]?.let { row -> item(key = "shorts-$day") { HistoryShortsRow(row, onOpenShorts) } }
     }
+}
+
+/**
+ * What a history video is, from how it looks (YouTube gives no category): 3 music (a "- Topic" or VEVO channel, or a title
+ * like "Official Video", "Lyrics", "Audio"), 4 podcast (the word in the title or channel, or a long "Episode 12"), else 1.
+ */
+private fun historyKindOf(v: VideoItem): Int {
+    val title = v.title.lowercase()
+    val channel = v.channel.lowercase()
+    val podcast = "podcast" in title || "podcast" in channel ||
+        (v.durationSec >= 15 * 60 && Regex("\\b(episode|ep\\.?|#)\\s*\\d+").containsMatchIn(title))
+    if (podcast) return 4
+    val shortEnough = v.durationSec <= 0 || v.durationSec <= 15 * 60
+    val music = channel.endsWith(" - topic") || "vevo" in channel ||
+        listOf("official video", "official music video", "music video", "official audio", "lyric video", "lyrics", "(audio)", "[audio]", "visualizer")
+            .any { it in title }
+    return if (music && shortEnough) 3 else 1
 }
 
 /** One day's shorts: small tall cards in a row; a tap opens Shorts at that one. */

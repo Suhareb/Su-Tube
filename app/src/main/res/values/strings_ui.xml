@@ -281,4 +281,9 @@
     <string name="accounts_add_line" translatable="false">Sign in with a second Google account and switch between them</string>
     <string name="accounts_active" translatable="false">Signed in</string>
     <string name="accounts_remove" translatable="false">Sign this account out</string>
+    <string name="history_kind_all" translatable="false">All</string>
+    <string name="history_kind_videos" translatable="false">Videos</string>
+    <string name="history_kind_shorts" translatable="false">Shorts</string>
+    <string name="history_kind_music" translatable="false">Music</string>
+    <string name="history_kind_podcasts" translatable="false">Podcasts</string>
 </resources>
