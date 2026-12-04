@@ -750,8 +750,9 @@ fun SkipiiApp() {
         BottomGestureGuard(Modifier.align(Alignment.BottomCenter))
 
         if (hasMini) {
-            // A floating window: drag it anywhere and it settles on the nearer side. Flick it down (or drag
-            // it down past the tab bar) to close it; tap it, or flick it up, to open the player.
+            // A floating window: drag it anywhere and it settles on the nearer side. Swiping down on it only
+            // closes it once it already sits at the bottom; anywhere higher, the swipe just drags it down to
+            // the bottom. Opening the player is a tap, never a swipe.
             val playerStartPx = with(density) { playerStart.toPx() }
             val mw = with(density) { MiniThumbWidth.toPx() }
             val mh = with(density) { MiniThumbHeight.toPx() }
@@ -799,15 +800,16 @@ fun SkipiiApp() {
                     }
                     .pointerInput(restX, restY, miniRight, miniTopShare) {
                         var total = Offset.Zero
+                        var startedLow = false
                         detectDragGestures(
-                            onDragStart = { total = Offset.Zero; tracker.resetTracking() },
+                            onDragStart = { total = Offset.Zero; tracker.resetTracking(); startedLow = restY + miniDragY.value >= lowestY - edge },
                             onDrag = { change, amount ->
                                 change.consume()
                                 total += amount
                                 tracker.addPosition(change.uptimeMillis, total)
                                 scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                                     val x = (restX + miniDragX.value + amount.x).coerceIn(0f, (rootW - mw).coerceAtLeast(0f))
-                                    val y = (restY + miniDragY.value + amount.y).coerceIn(topLimit, h)
+                                    val y = (restY + miniDragY.value + amount.y).coerceIn(topLimit, if (startedLow) h else lowestY)
                                     miniDragX.snapTo(x - restX)
                                     miniDragY.snapTo(y - restY)
                                 }
@@ -818,11 +820,12 @@ fun SkipiiApp() {
                                 val y = restY + miniDragY.value
                                 val vertical = abs(v.y) > abs(v.x)
                                 when {
-                                    (vertical && v.y > 1800f) || y > lowestY + mh * 0.45f -> scope.launch {
+                                    startedLow && ((vertical && v.y > 1800f) || y > lowestY + mh * 0.45f) -> scope.launch {
                                         if (!reduced) miniDragY.animateTo(miniDragY.value + mh * 1.5f, tween(180, easing = Motion.Emphasized))
                                         player.close()
                                     }
-                                    vertical && v.y < -1800f -> { settle(x, y, 0f); player.expanded = true }
+                                    // Not at the bottom yet: a downward swipe only carries it down there.
+                                    vertical && v.y > 1800f -> settle(x, lowestY, 0f)
                                     else -> settle(x, y, v.x)
                                 }
                             },

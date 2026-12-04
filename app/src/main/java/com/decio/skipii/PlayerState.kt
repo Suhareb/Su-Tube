@@ -124,7 +124,8 @@ class PlayerState(private val scope: CoroutineScope) {
         // from the watch page the comments load from.
         onChapters = { id, chapters ->
             val d = details
-            if (d != null && d.item.id == id && d.chapters.isEmpty()) details = d.copy(chapters = chapters)
+            // The creator's or YouTube's chapters always win over the ones worked out here.
+            if (d != null && d.item.id == id && (d.chapters.isEmpty() || d.autoChapters)) details = d.copy(chapters = chapters, autoChapters = false)
         }
     }
 
@@ -188,6 +189,38 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * A video with no chapters gets some worked out from its captions (AutoChapters.kt), shown in the bar and the
+     * chapter list like any others. They give way if YouTube's or the creator's turn up.
+     */
+    private fun makeChapters(d: VideoDetails) {
+        val track = captions.translationSource ?: d.captions.firstOrNull() ?: return
+        scope.launch {
+            val chapters = runCatching {
+                val cues = CaptionFiles.load(track)
+                AutoChapters.generate(cues, d.item.durationSec * 1000L, str(R.string.auto_chapter_intro))
+            }.onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
+            val now = details
+            if (chapters.isNotEmpty() && now != null && now.item.id == d.item.id && now.chapters.isEmpty()) {
+                details = now.copy(chapters = chapters, autoChapters = true)
+            }
+        }
+    }
+
+    /** Starts YouTube's Mix for the open video (or, failing that, what it recommends next): TV-style endless play. */
+    fun startTv() {
+        val item = current ?: return
+        scope.launch {
+            actionMessage = str(R.string.player_start_tv_loading)
+            val mix = runCatching { InnerTube.mix(item.id) }.getOrDefault(emptyList())
+                .ifEmpty { details?.related.orEmpty() }
+            val rest = mix.filter { it.id != item.id }
+            if (rest.isEmpty()) { actionMessage = str(R.string.player_start_tv_none); return@launch }
+            playAll(listOf(item) + rest, shuffle = false)
+            actionMessage = str(R.string.player_start_tv_started, rest.size)
+        }
+    }
+
     fun open(item: VideoItem, expand: Boolean = true) {
         if (expand) expanded = true
         if (current?.id == item.id && error == null) return
@@ -235,6 +268,7 @@ class PlayerState(private val scope: CoroutineScope) {
                     comments.load(item.id)
                     known[item.id] = d.item
                     captions.useTracks(d.captions)
+                    if (d.chapters.isEmpty()) makeChapters(d)
                     if (!d.playable) error = str(R.string.player_error_no_stream)
                     else if (startPlayback) startPlayback(d.item)
                 }

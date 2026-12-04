@@ -560,6 +560,18 @@ object InnerTube {
         parseFeed(postAny("browse", body))
     }
 
+    /**
+     * YouTube's own auto-generated Mix for [videoId] (the "RD" playlist the watch page builds from the video):
+     * the video first, then what YouTube lines up after it. Empty when YouTube gives none.
+     */
+    suspend fun mix(videoId: String): List<VideoItem> = withContext(Dispatchers.IO) {
+        val out = LinkedHashMap<String, VideoItem>()
+        postAny("next", JSONObject().put("videoId", videoId).put("playlistId", "RD$videoId")).walk { key, obj ->
+            if (key == "playlistPanelVideoRenderer") parseVideoRenderer(obj)?.let { out.putIfAbsent(it.id, it) }
+        }
+        out.values.toList()
+    }
+
     suspend fun channels(): List<ChannelRef> = withContext(Dispatchers.IO) {
         val out = LinkedHashMap<String, ChannelRef>()
         post("browse", JSONObject().put("browseId", "FEchannels")).walk { key, obj ->

@@ -94,6 +94,8 @@ data class VideoDetails(
     val audioTracks: List<AudioOption> = emptyList(),
     /** The id of the track playing, when [audioTracks] has more than one. */
     val audioTrackId: String? = null,
+    /** [chapters] were worked out on the phone from the captions (AutoChapters.kt), not YouTube's or the creator's. */
+    val autoChapters: Boolean = false,
 )
 
 /** A link in a video description: characters [start] until [end] open [url]. */

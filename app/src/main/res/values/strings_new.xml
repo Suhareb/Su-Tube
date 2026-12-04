@@ -37,4 +37,9 @@
     <string name="comments_translate_original" translatable="false">Original</string>
     <string name="comments_translate_see_original" translatable="false">See original</string>
     <string name="comments_translate_show" translatable="false">Show translation</string>
+    <string name="auto_chapter_intro" translatable="false">Intro</string>
+    <string name="player_start_tv" translatable="false">Start TV</string>
+    <string name="player_start_tv_loading" translatable="false">Starting TV…</string>
+    <string name="player_start_tv_none" translatable="false">Nothing to play next for this video</string>
+    <string name="player_start_tv_started" translatable="false">TV started: %1$d videos lined up</string>
 </resources>

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -721,6 +722,15 @@ private fun PlayerActions(state: PlayerState) {
         if (state.accountState != null) AccountActions(state)
         val context = LocalContext.current
         val item = state.current
+        // YouTube's Mix for this video, lined up to play on and on (good for music).
+        ActionPill(
+            icon = Icons.Rounded.LiveTv,
+            label = stringResource(R.string.player_start_tv),
+            active = false,
+            flourish = null,
+            shape = RoundedCornerShape(22.dp),
+            description = stringResource(R.string.player_start_tv),
+        ) { state.startTv() }
         ActionPill(
             icon = Icons.Rounded.Share,
             label = stringResource(R.string.player_share),
