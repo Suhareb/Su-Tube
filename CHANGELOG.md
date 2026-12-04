@@ -8,6 +8,19 @@ Add every change someone would notice under **Unreleased**, under `### New`, `##
 `### Fixed`. Publishing renames Unreleased to the version. Leave out under-the-hood work unless it
 changes something people see or feel (faster, fewer errors); then say that.
 
+## v1.20
+
+### New
+- **Start TV.** A button next to Playlist on the video screen lines up YouTube's own Mix for the video and plays on and on, great for music.
+- **Auto chapters.** Videos with no chapters get some worked out on your phone from their captions, shown in the bar and the chapter list. Creator or YouTube chapters always replace them.
+- **Translate comments** into a language you pick (the translate button in the comments header). It's done on your phone; a language is a one-time download of about 30 MB.
+
+### Improved
+- The mini-player now closes with a swipe down only when it already sits at the bottom; higher up, the swipe just carries it down. Opening the player is a tap (no more swipe up).
+
+### Fixed
+- Captions that wouldn't load ("couldn't load these captions") work again.
+
 ## v1.19
 
 ### New
