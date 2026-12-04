@@ -137,10 +137,8 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (brandMark) {
-            BrandMark()
-            Spacer(Modifier.width(9.dp))
-        }
-        Text(
+            BrandLogo(title, Modifier.weight(1f))
+        } else Text(
             text = title,
             modifier = Modifier.weight(1f),
             fontFamily = RoundedHeavy,
@@ -154,10 +152,10 @@ fun ScreenHeader(
 }
 
 @Composable
-fun BrandMark() {
+fun BrandMark(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(width = 40.dp, height = 30.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(Brush.linearGradient(listOf(c.primary, c.primary.copy(alpha = 0.82f)))),

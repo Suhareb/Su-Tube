@@ -182,7 +182,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
  */
 enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     Playback(R.string.settings_playback, Icons.Rounded.PlayCircle),
-    Captions(R.string.captions_title, Icons.Rounded.ClosedCaption),
+    Captions(R.string.settings_captions_dubbing, Icons.Rounded.ClosedCaption),
     SponsorBlock(R.string.settings_sponsorblock, Icons.Rounded.FastForward),
     Shorts(R.string.ui_shorts, Icons.Rounded.SlowMotionVideo),
     Appearance(R.string.ui_appearance, Icons.Rounded.Palette),
@@ -1030,6 +1030,8 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(cc, "words", str(R.string.captions_word_by_word), listOf(str(R.string.captions_word_by_word_line), "word")))
     add(Entry(cc, "second", str(R.string.captions_second), listOf(str(R.string.captions_second_line), "dual", "language", "two")))
     add(Entry(cc, "size", str(R.string.captions_size), CaptionSettings.sizes.map { str(it.second) }))
+    add(Entry(cc, "audio", str(R.string.audio_setting_title), listOf(str(R.string.audio_setting_line), "dub", "dubbing", "language")))
+    add(Entry(cc, "autodub", str(R.string.audio_auto_title), listOf(str(R.string.audio_auto_line), "auto-dub", "AI")))
     add(Entry(cc, "kept", str(R.string.captions_kept_languages), emptyList()))
     val sb = SettingsPage.SponsorBlock
     add(Entry(sb, "sb", str(R.string.settings_sponsorblock), listOf(str(R.string.ui_sponsorblock_line))))
@@ -1533,7 +1535,7 @@ private fun LiveActivitySetting(player: PlayerState) {
 private fun CaptionsPage() {
     val c = MaterialTheme.colorScheme
     val kept = CaptionTranslator.downloaded.filter { it != "en" }.sortedBy { CaptionNames.language(it) }
-    val rows = if (kept.isEmpty()) 8 else 9
+    val rows = if (kept.isEmpty()) 10 else 11
     Spacer(Modifier.height(14.dp))
     Joined(rows) { i, shape ->
         when (i) {
@@ -1573,6 +1575,16 @@ private fun CaptionsPage() {
                     .map { it to CaptionNames.language(it) },
                 CaptionSettings.second,
             ) { CaptionSettings.chooseSecond(it) }
+            8 -> ChipsSetting(
+                "audio", shape, stringResource(R.string.audio_setting_title), stringResource(R.string.audio_setting_line),
+                listOf("" to stringResource(R.string.audio_kind_original)) +
+                    listOf("en", "es", "fr", "de", "pt", "it", "ru", "ar", "hi", "id", "tr", "ja", "ko", "zh").map { it to CaptionNames.language(it) },
+                AudioTracks.language,
+            ) { AudioTracks.chooseLanguage(it) }
+            9 -> SwitchSetting(
+                "autodub", shape, stringResource(R.string.audio_auto_title), stringResource(R.string.audio_auto_line),
+                AudioTracks.allowAutoDub, icon = Icons.Rounded.Translate,
+            ) { AudioTracks.chooseAutoDub(it) }
             else -> SettingBox("kept", shape) {
                 Text(stringResource(R.string.captions_kept_languages), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))

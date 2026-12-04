@@ -66,6 +66,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -202,7 +203,7 @@ private const val QualityPickedMs = 420L
 /** Springs for the bar's values; a tiny visibility threshold so nothing snaps at the end (0.5.7). */
 private val BarSpring = spring(dampingRatio = 0.78f, stiffness = 420f, visibilityThreshold = 0.0005f)
 
-internal enum class BarTool { Speed, Quality, Captions, Pip, Fullscreen, Next }
+internal enum class BarTool { Speed, Quality, Audio, Captions, Pip, Fullscreen, Next }
 
 /** What the bar can turn into besides the card. */
 internal enum class BarPanel { Quality, Speed, Chapters, Captions }
@@ -211,6 +212,8 @@ internal enum class BarPanel { Quality, Speed, Chapters, Captions }
 internal fun barTools(player: PlayerState, pip: PipController?): List<BarTool> = buildList {
     add(BarTool.Speed)
     add(BarTool.Quality)
+    // Dubs: only a video with another audio track has the button.
+    if ((player.details?.audioTracks?.size ?: 0) > 1) add(BarTool.Audio)
     if (player.captions.tracks.isNotEmpty()) add(BarTool.Captions)
     if (pip?.supported == true) add(BarTool.Pip)
     add(BarTool.Fullscreen)
@@ -734,6 +737,7 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
                         when (tool) {
                             BarTool.Speed -> Text(PlaybackSpeed.label(player.speed) + "×", color = ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(21.dp))
                             BarTool.Quality -> Text(QualityPreference.height?.let { "${it}p" } ?: stringResource(R.string.bar_quality_auto), color = ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(21.dp))
+                            BarTool.Audio -> Icon(Icons.Rounded.Audiotrack, null, tint = ink, modifier = glyph)
                             BarTool.Captions -> Icon(Icons.Rounded.ClosedCaption, null, tint = ink, modifier = glyph)
                             BarTool.Pip -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = glyph)
                             BarTool.Fullscreen -> Icon(Icons.Rounded.Fullscreen, null, tint = ink, modifier = glyph)
@@ -744,6 +748,7 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
                                 BarTool.Speed -> stringResource(R.string.bar_tool_speed)
                                 BarTool.Quality -> stringResource(R.string.bar_tool_quality)
                                 BarTool.Pip -> stringResource(R.string.bar_tool_pip)
+                                BarTool.Audio -> stringResource(R.string.bar_tool_audio)
                                 BarTool.Captions -> player.captions.choice?.takeIf { player.captions.on }?.label ?: stringResource(R.string.bar_tool_captions)
                                 BarTool.Fullscreen -> stringResource(R.string.bar_tool_fullscreen)
                                 BarTool.Next -> stringResource(R.string.bar_tool_next)
@@ -1220,6 +1225,7 @@ internal fun pickTool(tool: BarTool, bar: PlayerBarState, player: PlayerState, p
     when (tool) {
         BarTool.Speed -> bar.openPanel(BarPanel.Speed)
         BarTool.Quality -> bar.openPanel(BarPanel.Quality)
+        BarTool.Audio -> { bar.closeAll(); player.sheet = PlayerSheet.Audio }
         // Turns captions on at once (Derek: no second press), and opens the list to pick another language.
         BarTool.Captions -> { player.captions.turn(true); bar.openPanel(BarPanel.Captions) }
         BarTool.Pip -> {

@@ -901,22 +901,22 @@ private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () 
     }
     Column(
         modifier = modifier
-            .height(132.dp)
             .pressable(pressedScale = 0.97f, onClick = onClick)
             .clip(shape)
             .background(c.surfaceContainerLow)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // A big 16:9 cover across the whole tile (it was a 72 x 44 chip); no picture: the tinted cookie, same size.
         if (playlist.thumbnail != null) {
-            Thumbnail(playlist.thumbnail, Modifier.size(width = 72.dp, height = 44.dp), radius = 12)
+            Thumbnail(playlist.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 18)
         } else {
-            Box(Modifier.size(52.dp).clip(CookieShape).background(tone), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = contentColorFor(tone))
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)).background(tone), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = contentColorFor(tone), modifier = Modifier.size(40.dp))
             }
         }
-        Column {
-            Text(playlist.title, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 4.dp)) {
+            Text(playlist.title, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
             playlist.subtitle?.let { Text(it, color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
     }
@@ -947,10 +947,22 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
     val playAll = LocalPlayAll.current
     val removeFrom = LocalPlaylistRemove.current
     val removable = playlist.id == "WL" || playlist.id.startsWith("PL")
-    val filterOn = channelFilter != null || lengthFilter != null
-    val accept: ((VideoItem) -> Boolean)? = if (!saved || !filterOn) null else { v ->
-        (channelFilter == null || v.channel == channelFilter) && (lengthFilter == null || lengthOf(v) == lengthFilter)
+    // Search inside the playlist (Watch later and Liked included) and the kind chips: videos, shorts, music, podcasts.
+    var query by remember(playlist.id) { mutableStateOf("") }
+    var kindFilter by remember(playlist.id) { mutableStateOf(SearchKind.All) }
+    val words = remember(query) { query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } }
+    val kinds = remember(videos) { SearchKinds.presentIn(videos) }
+    LaunchedEffect(kinds) { if (kindFilter != SearchKind.All && kindFilter !in kinds) kindFilter = SearchKind.All }
+    val savedFilterOn = saved && (channelFilter != null || lengthFilter != null)
+    val searching = words.isNotEmpty() || kindFilter != SearchKind.All
+    val accept: ((VideoItem) -> Boolean)? = if (!savedFilterOn && !searching) null else { v ->
+        (!saved || channelFilter == null || v.channel == channelFilter) &&
+            (!saved || lengthFilter == null || lengthOf(v) == lengthFilter) &&
+            SearchKinds.matches(kindFilter, v) &&
+            words.all { w -> v.title.contains(w, ignoreCase = true) || v.channel.contains(w, ignoreCase = true) }
     }
+    // A search looks through the whole playlist, not just the part loaded so far.
+    LaunchedEffect(searching, feed.videos.size, feed.hasMore, feed.loading) { if (searching && feed.hasMore && !feed.loading) feed.loadMore() }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSwipeRemove provides (if (removable && Account.signedIn) { v: VideoItem -> removeFrom(playlist, v) { feed.removeVideo(v.id) } } else null),
     ) {
@@ -981,6 +993,11 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
+                            ListSearchField(query, { query = it }, stringResource(R.string.ui_playlist_search_hint))
+                            if (kinds.isNotEmpty()) {
+                                KindChips(listOf(SearchKind.All) + kinds, kindFilter) { kindFilter = it }
+                                Spacer(Modifier.height(6.dp))
+                            }
                         }
                         if (saved && (channels.size > 1 || lengths.size > 1)) {
                             LazyRow(
@@ -1062,6 +1079,12 @@ class SearchState(private val scope: CoroutineScope) {
         private set
     var order by mutableStateOf<SearchOrder?>(null)
         private set
+    /** What the results are narrowed to: everything, or videos, shorts, music, podcasts, streams or posts. */
+    var kind by mutableStateOf(SearchKind.All)
+        private set
+    /** The posts a Posts search found (every other kind shows [results]). */
+    var posts by mutableStateOf<List<PostItem>>(emptyList())
+        private set
     /** The next page of a filtered search (the plain search comes as one page). */
     var next by mutableStateOf<String?>(null)
         private set
@@ -1079,6 +1102,7 @@ class SearchState(private val scope: CoroutineScope) {
     fun pick(value: SearchDate) { date = if (date == value) null else value; rerun() }
     fun pick(value: SearchLength) { length = if (length == value) null else value; rerun() }
     fun pick(value: SearchOrder) { order = if (order == value) null else value; rerun() }
+    fun pick(value: SearchKind) { if (kind != value) { kind = value; rerun() } }
 
     private fun rerun() { if (submitted.isNotEmpty()) run(submitted) }
 
@@ -1088,12 +1112,20 @@ class SearchState(private val scope: CoroutineScope) {
         error = null
         next = null
         job?.cancel()
+        results = emptyList()
+        posts = emptyList()
         job = scope.launch {
             runCatching {
-                if (filtered) InnerTube.search(q, InnerTube.searchParams(date?.code, length?.code, order?.code))
-                else FeedPage(YouTube.search(q), null)
+                when {
+                    kind != SearchKind.All -> SearchKinds.search(q, kind, date?.code, length?.code, order?.code, null).let { page ->
+                        // Posts also come from the channels you follow (their posts that mention the words).
+                        if (kind == SearchKind.Posts) page.copy(posts = (page.posts + PostsFeed.items.filter { it.matches(q) }).distinctBy { it.id }) else page
+                    }
+                    filtered -> InnerTube.search(q, InnerTube.searchParams(date?.code, length?.code, order?.code)).let { KindPage(it.videos, emptyList(), it.next) }
+                    else -> KindPage(YouTube.search(q), emptyList(), null)
+                }
             }
-                .onSuccess { results = it.videos; next = it.next; generation++ }
+                .onSuccess { results = it.videos; posts = it.posts; next = it.next; generation++ }
                 .onFailure { error = YouTube.friendlyError(it) }
             loading = false
         }
@@ -1104,11 +1136,18 @@ class SearchState(private val scope: CoroutineScope) {
         if (loading) return
         loading = true
         val q = submitted
+        val k = kind
         job = scope.launch {
-            runCatching { InnerTube.search(q, null, token) }
+            runCatching {
+                if (k != SearchKind.All) SearchKinds.search(q, k, null, null, null, token)
+                else InnerTube.search(q, null, token).let { KindPage(it.videos, emptyList(), it.next) }
+            }
                 .onSuccess { page ->
+                    if (k != kind) return@onSuccess
                     val seen = results.mapTo(HashSet()) { it.id }
                     results = results + page.videos.filter { seen.add(it.id) }
+                    val seenPosts = posts.mapTo(HashSet()) { it.id }
+                    posts = posts + page.posts.filter { seenPosts.add(it.id) }
                     next = page.next
                 }
                 .onFailure { next = null }
@@ -1139,6 +1178,10 @@ internal fun SearchFilterPill(label: String, selected: Boolean, onClick: () -> U
 @Composable
 private fun SearchFilterRow(state: SearchState) {
     val c = MaterialTheme.colorScheme
+    // First the kind (all, videos, shorts, music, podcasts, live, posts), then the filters that apply to videos.
+    KindChips(SearchKind.entries.toList(), state.kind) { state.pick(it) }
+    if (state.kind == SearchKind.Shorts || state.kind == SearchKind.Posts) return
+    Spacer(Modifier.height(8.dp))
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1157,6 +1200,8 @@ private fun SearchFilterRow(state: SearchState) {
 fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (VideoItem) -> Unit, scrollToTop: Int = 0) {
     val c = MaterialTheme.colorScheme
     val columns = gridColumns()
+    val openShorts = LocalShortsOpener.current
+    val openChannel = LocalChannelOpener.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val view = LocalView.current
@@ -1239,7 +1284,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
         },
     ) { top ->
         Box(Modifier.fillMaxSize()) {
-            val listShown = showHistory || (state.results.isNotEmpty() && state.error == null)
+            val listShown = showHistory || ((state.results.isNotEmpty() || state.posts.isNotEmpty()) && state.error == null)
             Box(Modifier.padding(top = if (listShown) 0.dp else top)) {
                 when {
                     showHistory -> SearchHistoryList(
@@ -1261,7 +1306,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                         title = stringResource(R.string.ui_search_intro_title),
                         body = stringResource(R.string.ui_search_intro_body),
                     )
-                    state.results.isEmpty() -> EmptyState(
+                    state.results.isEmpty() && state.posts.isEmpty() -> EmptyState(
                         icon = Icons.Rounded.History,
                         title = stringResource(R.string.ui_search_nothing_found),
                         body = stringResource(R.string.ui_search_no_match, state.submitted),
@@ -1270,10 +1315,17 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                         val list = rememberScrollToTop(scrollToTop)
                         LaunchedEffect(state.generation) { list.scrollToItem(0) }
                         LazyColumn(state = list, contentPadding = contentPadding.withTop(top)) {
-                            videoCards(state.results, columns, onOpen, firstFocus = firstResult)
+                            when (state.kind) {
+                                SearchKind.Shorts -> shortRows(state.results, (columns * 2).coerceAtMost(6)) { i -> openShorts(state.results, i) }
+                                SearchKind.Posts -> postRows(state.posts, onOpen, openChannel)
+                                else -> {
+                                    videoCards(state.results, columns, onOpen, firstFocus = firstResult)
+                                    if (state.kind == SearchKind.All && state.posts.isNotEmpty()) postRows(state.posts, onOpen, openChannel)
+                                }
+                            }
                             // A filtered search pages on as the end comes into view.
                             if (state.next != null) item(key = "searchMore") {
-                                LaunchedEffect(state.results.size) { state.loadMore() }
+                                LaunchedEffect(state.results.size + state.posts.size, state.next) { state.loadMore() }
                                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
                                     CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                                 }

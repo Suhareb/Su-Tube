@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search kinds (Search tab, channel search, playlists) -->
+    <string name="search_k_all" translatable="false">All</string>
+    <string name="search_k_videos" translatable="false">Videos</string>
+    <string name="search_k_shorts" translatable="false">Shorts</string>
+    <string name="search_k_music" translatable="false">Music</string>
+    <string name="search_k_podcasts" translatable="false">Podcasts</string>
+    <string name="search_k_live" translatable="false">Live</string>
+    <string name="search_k_posts" translatable="false">Posts</string>
+    <string name="ui_playlist_search_hint" translatable="false">Search this playlist</string>
+    <string name="ui_channel_search" translatable="false">Search this channel</string>
+    <string name="ui_channel_search_hint" translatable="false">Search this channel</string>
+    <string name="ui_channel_search_intro" translatable="false">Type to search this channel\'s videos, shorts, posts, music, podcasts and livestreams.</string>
+    <string name="ui_channel_search_none" translatable="false">This channel has nothing for \"%1$s\" here.</string>
+
+    <!-- Audio tracks (dubs) -->
+    <string name="audio_title" translatable="false">Audio</string>
+    <string name="audio_kind_original" translatable="false">Original</string>
+    <string name="audio_kind_dubbed" translatable="false">Dubbed</string>
+    <string name="audio_kind_auto" translatable="false">Auto-dubbed (AI)</string>
+    <string name="audio_kind_descriptive" translatable="false">Audio description</string>
+    <string name="audio_kind_secondary" translatable="false">Other audio</string>
+    <string name="audio_setting_title" translatable="false">Audio track</string>
+    <string name="audio_setting_line" translatable="false">The language videos start in, when they have a dub. Original keeps each video\'s own language.</string>
+    <string name="audio_auto_title" translatable="false">Allow auto-dubs</string>
+    <string name="audio_auto_line" translatable="false">Pick YouTube\'s AI dub in your language when the creator made none.</string>
+    <string name="bar_tool_audio" translatable="false">Audio</string>
+    <string name="video_audio_track" translatable="false">Audio language</string>
+    <string name="settings_captions_dubbing" translatable="false">Captions &amp; Dubbing</string>
+
+    <!-- Comment translation -->
+    <string name="comments_translate" translatable="false">Translate comments</string>
+    <string name="comments_translate_into" translatable="false">Translate comments into</string>
+    <string name="comments_translate_off" translatable="false">Off</string>
+    <string name="comments_translated_from" translatable="false">Translated from %1$s</string>
+    <string name="comments_translate_original" translatable="false">Original</string>
+    <string name="comments_translate_see_original" translatable="false">See original</string>
+    <string name="comments_translate_show" translatable="false">Show translation</string>
+</resources>

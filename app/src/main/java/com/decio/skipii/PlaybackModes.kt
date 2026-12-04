@@ -131,6 +131,13 @@ object PlayerControls {
         inBar = bar
         prefs?.edit()?.putBoolean(KEY, bar)?.apply()
     }
+
+    /**
+     * Whether the video itself carries the controls right now: always with "On the video", and with the
+     * playback pill only while a panel (comments, transcript) is open: the pill steps down for its composer,
+     * so the video takes its buttons back until the panel closes.
+     */
+    fun onVideo(state: PlayerState): Boolean = !inBar || state.sheet.isPanel
 }
 
 /**

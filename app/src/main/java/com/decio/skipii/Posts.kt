@@ -79,6 +79,9 @@ data class PostItem(
     val poll: List<String>,
 )
 
+/** Whether the post mentions [q] (in its words or its channel's name). */
+fun PostItem.matches(q: String): Boolean = q.isNotBlank() && (text.contains(q.trim(), ignoreCase = true) || channelName.contains(q.trim(), ignoreCase = true))
+
 /** Whether the Posts tab shows (Settings › Appearance). On to begin with. */
 object PostsSetting {
     private var prefs: SharedPreferences? = null
@@ -208,32 +211,38 @@ object PostsFeed {
         val out = ArrayList<PostItem>()
         root.walk { key, obj ->
             if (key != "backstagePostRenderer") return@walk
-            val id = obj.optString("postId").ifBlank { return@walk }
-            val attachment = obj.optJSONObject("backstageAttachment")
-            val single = attachment?.optJSONObject("backstageImageRenderer")?.optJSONObject("image")?.thumbnails()?.lastOrNull()
-            val multi = attachment?.optJSONObject("postMultiImageRenderer")?.optJSONArray("images")?.optJSONObject(0)
-                ?.optJSONObject("backstageImageRenderer")?.optJSONObject("image")?.thumbnails()?.lastOrNull()
-            val choices = attachment?.optJSONObject("pollRenderer")?.optJSONArray("choices")
-            val poll = if (choices == null) emptyList() else (0 until choices.length()).mapNotNull { choices.optJSONObject(it)?.text("text") }
-            val published = obj.text("publishedTimeText")
-            out += PostItem(
-                id = id,
-                channelId = channel.id,
-                channelName = obj.text("authorText") ?: channel.name,
-                avatar = obj.optJSONObject("authorThumbnail")?.thumbnails()?.lastOrNull() ?: channel.avatar,
-                text = obj.text("contentText").orEmpty(),
-                published = published,
-                ageHours = ReplyPreview.ageHours(published),
-                likes = obj.text("voteCount"),
-                comments = obj.optJSONObject("actionButtons")?.optJSONObject("commentActionButtonsRenderer")
-                    ?.optJSONObject("replyButton")?.optJSONObject("buttonRenderer")?.text("text"),
-                image = single ?: multi,
-                video = attachment?.let { InnerTube.parseFeed(it).videos.firstOrNull() },
-                poll = poll,
-            )
+            parsePost(obj, channel.id, channel.name, channel.avatar)?.let { out += it }
         }
         return out
     }
+}
+
+/** One `backstagePostRenderer` as a post; [channelId], [channelName] and [avatar] fill in what the renderer leaves out. */
+internal fun parsePost(obj: JSONObject, channelId: String, channelName: String, avatar: String?): PostItem? {
+    val id = obj.optString("postId").ifBlank { return null }
+    val attachment = obj.optJSONObject("backstageAttachment")
+    val single = attachment?.optJSONObject("backstageImageRenderer")?.optJSONObject("image")?.thumbnails()?.lastOrNull()
+    val multi = attachment?.optJSONObject("postMultiImageRenderer")?.optJSONArray("images")?.optJSONObject(0)
+        ?.optJSONObject("backstageImageRenderer")?.optJSONObject("image")?.thumbnails()?.lastOrNull()
+    val choices = attachment?.optJSONObject("pollRenderer")?.optJSONArray("choices")
+    val poll = if (choices == null) emptyList() else (0 until choices.length()).mapNotNull { choices.optJSONObject(it)?.text("text") }
+    val published = obj.text("publishedTimeText")
+    val author = obj.optJSONObject("authorEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("UC") }
+    return PostItem(
+        id = id,
+        channelId = channelId.ifBlank { author.orEmpty() },
+        channelName = obj.text("authorText") ?: channelName,
+        avatar = obj.optJSONObject("authorThumbnail")?.thumbnails()?.lastOrNull() ?: avatar,
+        text = obj.text("contentText").orEmpty(),
+        published = published,
+        ageHours = ReplyPreview.ageHours(published),
+        likes = obj.text("voteCount"),
+        comments = obj.optJSONObject("actionButtons")?.optJSONObject("commentActionButtonsRenderer")
+            ?.optJSONObject("replyButton")?.optJSONObject("buttonRenderer")?.text("text"),
+        image = single ?: multi,
+        video = attachment?.let { InnerTube.parseFeed(it).videos.firstOrNull() },
+        poll = poll,
+    )
 }
 
 /** The Posts tab: what the channels you follow have posted lately, newest first. */
@@ -353,7 +362,7 @@ private fun PostsFilters() {
 
 /** One post: who and when, its words, then its picture, video or poll, and its counts. */
 @Composable
-private fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: () -> Unit) {
+internal fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: () -> Unit) {
     val c = MaterialTheme.colorScheme
     var open by remember(post.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {

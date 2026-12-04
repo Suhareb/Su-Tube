@@ -59,6 +59,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FastForward
@@ -169,7 +170,7 @@ fun VideoContent(
     /** Fullscreen: the lock button at the top left locks the screen against touches (see FullscreenPlayer). */
     onLock: (() -> Unit)? = null,
 ) {
-    val overlay = fullscreen || !PlayerControls.inBar
+    val overlay = fullscreen || PlayerControls.onVideo(state)
     // Hidden until the video is tapped: opening the player (from the mini-player too) and
     // rotating in or out of fullscreen never pop the controls up.
     var controlsVisible by remember { mutableStateOf(false) }
@@ -213,6 +214,9 @@ fun VideoContent(
     )
 
     LaunchedEffect(interactive) { if (!interactive) { controlsVisible = false; burstActive = false } }
+    // Pill mode: opening the comments hands the video its buttons back at once (they then hide as usual).
+    val panelOpen = !fullscreen && PlayerControls.inBar && state.sheet.isPanel
+    LaunchedEffect(panelOpen) { if (panelOpen && interactive) { controlsVisible = true; touched() } }
     LaunchedEffect(controlsVisible, fullscreen) { if (!controlsVisible || !fullscreen) drop = null }
     BackHandler(enabled = drop != null) { drop = null }
     val currentInteractive by androidx.compose.runtime.rememberUpdatedState(interactive)
@@ -533,6 +537,12 @@ fun VideoContent(
                         touched()
                         if (!toggleDrop(DropKind.Speed, 2)) state.sheet = PlayerSheet.Speed
                     }
+                    // Dubs: next to speed, for a video with another audio track.
+                    if ((state.details?.audioTracks?.size ?: 0) > 1) {
+                        OverlayTile(stringResource(R.string.video_audio_track), enabled, tool, onClick = { touched(); state.sheet = PlayerSheet.Audio }) { ink ->
+                            Icon(Icons.Rounded.Audiotrack, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
+                        }
+                    }
                     // Captions (filled while on): fullscreen's card, or the sheet.
                     if (state.captions.tracks.isNotEmpty()) {
                         OverlayTile(
@@ -690,7 +700,7 @@ fun AudioOnlyStage(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = controlsAlpha() * gather().coerceIn(0f, 1f) }) {
             SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
             // Where the video's overlay has them (on-video controls): audio only (on) and speed.
-            if (!PlayerControls.inBar) {
+            if (PlayerControls.onVideo(state)) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -703,6 +713,11 @@ fun AudioOnlyStage(
                     val stickySpeed = PlaybackSpeed.remember && !PlaybackSpeed.isNormal(state.speed)
                     OverlayPill(PlaybackSpeed.label(state.speed) + "×", stringResource(R.string.video_playback_speed), interactive, 36.dp, filled = stickySpeed, tile = tile) {
                         state.sheet = PlayerSheet.Speed
+                    }
+                    if ((state.details?.audioTracks?.size ?: 0) > 1) {
+                        OverlayTile(stringResource(R.string.video_audio_track), interactive, 36.dp, onClick = { state.sheet = PlayerSheet.Audio }) { ink ->
+                            Icon(Icons.Rounded.Audiotrack, null, tint = ink, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -1588,7 +1603,7 @@ internal fun qualityTag(height: Int): String? = when {
 }
 
 @Composable
-private fun QualityRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun QualityRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         modifier = Modifier

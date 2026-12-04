@@ -90,6 +90,10 @@ data class VideoDetails(
     val captions: List<CaptionTrack> = emptyList(),
     /** Links in [description] (character ranges into it), with their real targets. */
     val descriptionLinks: List<DescriptionLink> = emptyList(),
+    /** The video's audio tracks (dubs, audio description); empty when there is only one, so there's nothing to pick. */
+    val audioTracks: List<AudioOption> = emptyList(),
+    /** The id of the track playing, when [audioTracks] has more than one. */
+    val audioTrackId: String? = null,
 )
 
 /** A link in a video description: characters [start] until [end] open [url]. */
@@ -222,6 +226,8 @@ object YouTube {
             likes = info.likeCount,
             subscribers = info.uploaderSubscriberCount,
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoItem() },
+            audioTracks = AudioTracks.options(info),
+            audioTrackId = AudioTracks.resolve(info),
             playable = picked.isPlayable,
             quality = picked.playedHeight?.let { "${it}p" },
             qualities = StreamSelection.heights(info),
@@ -526,14 +532,8 @@ object StreamSelection {
         // The original language is preferred, but ANY audio track beats none: with no
         // accepted audio the player fell back to the 360p combined stream while the label
         // still said 1080p (the blurry-video bug, 2026-10-04).
-        val audio = info.audioStreams
-            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-            .sortedWith(
-                compareBy<AudioStream> { if (it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL) 0 else 1 }
-                    .thenBy { if (it.format == MediaFormat.M4A) 0 else 1 }
-                    .thenByDescending { it.averageBitrate },
-            )
-            .firstOrNull()
+        // Which language plays is AudioTracks' call: the one picked in the player, the one in Settings, else the original.
+        val audio = AudioTracks.pickStream(info)
         val muxed = info.videoStreams
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
             .maxByOrNull { it.height }

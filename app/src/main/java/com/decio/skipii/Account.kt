@@ -1258,6 +1258,8 @@ object InnerTube {
      * {primaryText = title, secondaryText = "739K views"}, thumbnailViewModel (9:16)}; or the older
      * `reelItemRenderer` {videoId, headline, viewCountText, thumbnail}.
      */
+    internal fun parseShort(o: JSONObject): VideoItem? = parseShortLockup(o)
+
     private fun parseShortLockup(o: JSONObject): VideoItem? {
         val reel = o.optJSONObject("onTap")?.optJSONObject("innertubeCommand")?.optJSONObject("reelWatchEndpoint")
         val id = (reel?.optString("videoId") ?: o.optString("videoId")).takeIf { it.length == 11 } ?: return null

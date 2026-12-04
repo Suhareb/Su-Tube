@@ -8,7 +8,19 @@ Add every change someone would notice under **Unreleased**, under `### New`, `##
 `### Fixed`. Publishing renames Unreleased to the version. Leave out under-the-hood work unless it
 changes something people see or feel (faster, fewer errors); then say that.
 
-## Unreleased
+## 1.19
+
+### New
+- **Dubbed audio.** When a video has other audio languages (a creator's dubs, YouTube's auto-dubs, audio description), an Audio button lets you switch, and the video carries on from the same spot. Find it under ⋮ in the player bar, next to speed on the video, or in fullscreen. Videos always start in their original language unless you pick a language in **Settings › Captions & Dubbing › Audio track**. YouTube's AI auto-dubs are only picked for you if you allow them there. Videos with a single audio track look and sound exactly as before.
+- **Su Tube animates.** The name at Home's top left plays one of seven short animations when Home opens, and again every 30 minutes while the app stays open.
+- **Search inside playlists**, Watch later and Liked included, with Videos / Shorts / Music / Podcasts filters.
+- **Search types.** Search results can be narrowed to Videos, Shorts, Music, Podcasts, Live or Posts.
+- **Search a channel.** The search button on a channel's page looks through its videos, shorts, posts, music, podcasts and livestreams.
+- **Translate comments** into a language you pick (the translate button in the comments header). It's done on your phone; a language is a one-time download of about 30 MB.
+
+### Improved
+- With the playback pill, opening the comments brings the on-video buttons back on the video; closing them puts things back.
+- Playlist thumbnails at the bottom of Library are much bigger.
 
 ## 0.5.114
 

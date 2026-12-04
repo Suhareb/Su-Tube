@@ -580,6 +580,22 @@ class PlayerState(private val scope: CoroutineScope) {
         details = details?.copy(quality = StreamSelection.pick(info).playedHeight?.let { "${it}p" })
     }
 
+    /**
+     * Switches the audio track (a dub, the original, audio description) of the video playing. Like [setQuality] the media
+     * source is rebuilt from the cached stream info at the same position, keeping play/pause as it was.
+     */
+    fun setAudioTrack(trackId: String) {
+        val item = details?.item ?: current ?: return
+        AudioTracks.choose(item.id, trackId)
+        val player = controller ?: return
+        val position = player.currentPosition
+        val playWhenReady = player.playWhenReady
+        replaceCurrent(player, item, position)
+        player.playWhenReady = playWhenReady
+        val info = StreamCache.get(item.id) ?: return
+        details = details?.copy(audioTrackId = AudioTracks.resolve(info))
+    }
+
     private fun fail(t: Throwable) {
         error = YouTube.friendlyError(t)
         botCheck = t is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
@@ -952,7 +968,7 @@ fun rememberPlayerState(): PlayerState {
     return state
 }
 
-enum class PlayerSheet { Quality, Speed, Comments, Queue, Captions, Transcript }
+enum class PlayerSheet { Quality, Speed, Comments, Queue, Captions, Transcript, Audio }
 
 /** Comments and the transcript open as a panel inside the player (PlayerScreen), not a sheet. */
 val PlayerSheet?.isPanel: Boolean get() = this == PlayerSheet.Comments || this == PlayerSheet.Transcript

@@ -650,7 +650,7 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
     val showAudio by remember { derivedStateOf { AudioOnly.enabled || cover.value > 0f } }
     // With the controls on the video, its bottom edge is the playback head (VideoView.kt's videoEdge),
     // drawn out here, past the stage's clip, so its knob can overhang the edge; above the details below.
-    val onVideo = !PlayerControls.inBar
+    val onVideo = PlayerControls.onVideo(state)
     val edge = remember { EdgeScrub() }
     Box(
         Modifier

@@ -40,6 +40,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -184,6 +186,92 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
 
     fun show(t: ChannelTab) { tab = t }
 
+    // ── Search inside the channel ──
+    /** The search over this channel's videos, shorts, posts, music, podcasts and streams is open (replaces the tabs). */
+    var searchOpen by mutableStateOf(false)
+        private set
+    var searchQuery by mutableStateOf("")
+        private set
+    var searchKind by mutableStateOf(SearchKind.All)
+        private set
+    var searchVideos by mutableStateOf<List<VideoItem>>(emptyList())
+        private set
+    var searchPosts by mutableStateOf<List<PostItem>>(emptyList())
+        private set
+    var searchLoading by mutableStateOf(false)
+        private set
+    var searchError by mutableStateOf<String?>(null)
+        private set
+    /** A search has finished for the words in the box (so "nothing found" may show). */
+    var searchDone by mutableStateOf(false)
+        private set
+    private var searchNext: String? = null
+    private var searchJob: Job? = null
+    val searchHasMore get() = searchNext != null
+
+    fun toggleSearch() {
+        searchOpen = !searchOpen
+        if (!searchOpen) { searchJob?.cancel(); searchLoading = false }
+        else if (searchQuery.isNotBlank()) runSearch()
+    }
+
+    fun setSearchQuery(q: String) { searchQuery = q }
+    fun pickSearchKind(k: SearchKind) { if (k != searchKind) { searchKind = k; runSearch() } }
+
+    /** Searches the channel for the box's words, [searchKind] only. Falls back to what's already loaded if YouTube won't. */
+    fun runSearch() {
+        val q = searchQuery.trim()
+        searchJob?.cancel()
+        searchNext = null
+        searchError = null
+        if (q.isEmpty()) { searchVideos = emptyList(); searchPosts = emptyList(); searchLoading = false; searchDone = false; return }
+        val id = details?.id ?: return
+        val kind = searchKind
+        searchLoading = true
+        searchDone = false
+        searchJob = scope.launch {
+            val local = localMatches(q, kind)
+            val online = runCatching { SearchKinds.channelSearch(id, q, kind, null) }
+            online.exceptionOrNull()?.let { if (it is CancellationException) throw it; Log.w("Skipii", "channel search failed (${it.message}); showing loaded videos") }
+            val page = online.getOrNull()
+            // What the page already holds that matches stays in (the channel's own search is a little behind its uploads).
+            searchVideos = ((page?.videos.orEmpty().map(::fill)) + local.first).distinctBy { it.id }
+            searchPosts = ((page?.posts.orEmpty()) + local.second).distinctBy { it.id }
+            searchNext = page?.next
+            searchError = if (page == null && searchVideos.isEmpty() && searchPosts.isEmpty()) YouTube.friendlyError(online.exceptionOrNull() ?: IllegalStateException()) else null
+            searchLoading = false
+            searchDone = true
+        }
+    }
+
+    fun loadMoreSearch() {
+        val token = searchNext ?: return
+        if (searchLoading) return
+        val id = details?.id ?: return
+        val q = searchQuery.trim()
+        val kind = searchKind
+        searchLoading = true
+        searchJob = scope.launch {
+            runCatching { SearchKinds.channelSearch(id, q, kind, token) }
+                .onSuccess { page ->
+                    if (q != searchQuery.trim() || kind != searchKind) return@onSuccess
+                    searchVideos = (searchVideos + page.videos.map(::fill)).distinctBy { it.id }
+                    searchPosts = (searchPosts + page.posts).distinctBy { it.id }
+                    searchNext = page.next
+                }
+                .onFailure { if (it is CancellationException) throw it; searchNext = null }
+            searchLoading = false
+        }
+    }
+
+    /** Videos and shorts already loaded on the page whose titles hold every word of [q], of [kind]. */
+    private fun localMatches(q: String, kind: SearchKind): Pair<List<VideoItem>, List<PostItem>> {
+        if (kind == SearchKind.Posts) return emptyList<VideoItem>() to emptyList()
+        val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val pool = (videos.videos + shorts.videos + shelves.flatMap { it.videos + it.shorts }).distinctBy { it.id }
+        return pool.filter { v -> words.all { v.title.contains(it, ignoreCase = true) } && SearchKinds.matches(kind, v) }.map(::fill) to emptyList()
+    }
+
     /** What [t] shows, loaded the first time it's shown. */
     fun ensureLoaded(t: ChannelTab) {
         if (details == null) return
@@ -312,9 +400,18 @@ fun ChannelScreen(
             Spacer(Modifier.width(12.dp))
             Text(
                 state.details?.name.orEmpty(),
+                Modifier.weight(1f),
                 fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, letterSpacing = (-0.6).sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (state.details != null) {
+                Spacer(Modifier.width(8.dp))
+                CircleAction(
+                    if (state.searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                    stringResource(if (state.searchOpen) R.string.ui_clear_search else R.string.ui_channel_search),
+                    state::toggleSearch,
+                )
+            }
         }
         },
         // The tabs stick under the header once the profile has scrolled away (under the status bar
@@ -344,6 +441,10 @@ fun ChannelScreen(
                 CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
             }
             else -> LazyColumn(state = list, contentPadding = contentPadding.withTop(top)) {
+                if (state.searchOpen) {
+                    channelSearchItems(state, columns, onOpen, onOpenShorts)
+                    return@LazyColumn
+                }
                 item(key = ProfileKey) { ChannelProfile(state, d, onMessage) }
                 if (hasTabs) item(key = TabsKey) {
                     UnderlineTabs(tabLabels, tabs.indexOf(current), { pick(tabs[it]) }, TabsRowModifier)
@@ -595,7 +696,7 @@ private fun ShelfVideo(video: VideoItem, onClick: () -> Unit) {
 
 /** A short: its 9:16 frame with the title and views on a dark fade at the bottom. */
 @Composable
-private fun ShortTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit) {
+internal fun ShortTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit) {
     val shade = remember { Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.62f)) }
     Box(modifier.aspectRatio(9f / 16f).pressable(pressedScale = 0.97f, onClick = onClick).clip(RoundedCornerShape(18.dp))) {
         Thumbnail(short.thumbnail, Modifier.fillMaxSize(), radius = 18)

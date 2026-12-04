@@ -520,6 +520,10 @@ fun CommentsPanel(state: CommentsState, partialTop: Dp, onClose: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 SortChip(stringResource(R.string.comments_timed), selected = state.timedOnly) { state.timedOnly = !state.timedOnly }
             }
+            if (state.comments.isNotEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                TranslateButton()
+            }
             if (CommentPrefs.search && state.comments.isNotEmpty()) {
                 Spacer(Modifier.width(10.dp))
                 Box(
@@ -952,12 +956,16 @@ private fun CommentRow(
             }
             Spacer(Modifier.height(3.dp))
             val seek = LocalSeek.current
-            val body = remember(comment.text, c.primary) { linkedComment(comment.text, c.primary, context, seek) }
+            // Translated into the chosen language (the translate button in the header), else as written.
+            LaunchedEffect(comment.id, CommentTranslation.target) { if (CommentTranslation.enabled) CommentTranslation.request(comment) }
+            val shownText = CommentTranslation.textFor(comment) ?: comment.text
+            val body = remember(shownText, c.primary) { linkedComment(shownText, c.primary, context, seek) }
             Text(
                 body, fontSize = 14.sp, lineHeight = 20.sp,
                 maxLines = if (compact) 3 else Int.MAX_VALUE,
                 overflow = if (compact) TextOverflow.Ellipsis else TextOverflow.Clip,
             )
+            TranslatedNote(comment)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Like (signed in): pops like the video's like, and the count follows.
