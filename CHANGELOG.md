@@ -8,7 +8,7 @@ Add every change someone would notice under **Unreleased**, under `### New`, `##
 `### Fixed`. Publishing renames Unreleased to the version. Leave out under-the-hood work unless it
 changes something people see or feel (faster, fewer errors); then say that.
 
-## 1.19
+## v1.19
 
 ### New
 - **Dubbed audio.** When a video has other audio languages (a creator's dubs, YouTube's auto-dubs, audio description), an Audio button lets you switch, and the video carries on from the same spot. Find it under ⋮ in the player bar, next to speed on the video, or in fullscreen. Videos always start in their original language unless you pick a language in **Settings › Captions & Dubbing › Audio track**. YouTube's AI auto-dubs are only picked for you if you allow them there. Videos with a single audio track look and sound exactly as before.
