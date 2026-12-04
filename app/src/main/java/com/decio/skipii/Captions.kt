@@ -295,13 +295,21 @@ object CaptionFiles {
     private val cache = LruCache<String, List<CaptionCue>>(12)
 
     suspend fun load(track: CaptionTrack): List<CaptionCue> = cache.get(track.url) ?: withContext(Dispatchers.IO) {
-        val request = okhttp3.Request.Builder().url(track.url).header("User-Agent", Net.USER_AGENT).build()
-        val body = Net.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body?.string().orEmpty()
+        // The web link first; if YouTube refuses it (429, 403, an empty answer), the iOS client's link for the same track.
+        val body = try {
+            val request = okhttp3.Request.Builder().url(track.url).header("User-Agent", Net.USER_AGENT).build()
+            Net.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                response.body?.string().orEmpty().ifBlank { throw IOException("empty caption file") }
+            }
+        } catch (first: IOException) {
+            Log.w(TAG, "captions: web link failed (${first.message}); trying the iOS client")
+            try {
+                CaptionFallback.fetch(track)
+            } catch (second: Exception) {
+                throw IOException("${first.message}; then ${second.message}")
+            }
         }
-        // An empty answer is how YouTube refuses a file it wants a token for.
-        if (body.isBlank()) throw IOException("empty caption file")
         Srv3.parse(body, timedWords = track.auto).also {
             Log.i(TAG, "captions: ${track.language}${if (track.auto) " (auto)" else ""} ${it.size} lines")
             cache.put(track.url, it)
