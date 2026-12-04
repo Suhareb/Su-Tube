@@ -565,7 +565,9 @@ class CaptionsState(private val scope: CoroutineScope, private val positionMs: (
                 Log.w(TAG, "captions: ${c.track.language} → ${c.translateTo ?: "-"} failed", e)
                 if (loadedFor == c) {
                     error = if (c.translateTo != null && c.translateTo !in CaptionTranslator.downloaded) str(R.string.captions_error_download, c.label)
-                    else str(R.string.captions_error_load)
+                    // The reason rides along for now (HTTP code, empty file, whether the link carries a token), so a report says what failed.
+                    else str(R.string.captions_error_load) + " [" + (e.message ?: e.javaClass.simpleName) + "; " +
+                        (if (c.track.url.contains("pot=")) "pot" else "no pot") + "]"
                     loadedFor = null
                 }
             } finally {
