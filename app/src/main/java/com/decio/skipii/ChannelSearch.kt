@@ -45,7 +45,7 @@ fun LazyListScope.channelSearchItems(
         androidx.compose.foundation.layout.Column {
             ListSearchField(
                 value = state.searchQuery,
-                onChange = state::setSearchQuery,
+                onChange = state::updateSearchQuery,
                 hint = stringResource(R.string.ui_channel_search_hint),
                 modifier = Modifier.padding(top = 8.dp),
                 onSearch = state::runSearch,

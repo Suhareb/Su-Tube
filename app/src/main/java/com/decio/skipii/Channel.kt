@@ -215,7 +215,7 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         else if (searchQuery.isNotBlank()) runSearch()
     }
 
-    fun setSearchQuery(q: String) { searchQuery = q }
+    fun updateSearchQuery(q: String) { searchQuery = q }
     fun pickSearchKind(k: SearchKind) { if (k != searchKind) { searchKind = k; runSearch() } }
 
     /** Searches the channel for the box's words, [searchKind] only. Falls back to what's already loaded if YouTube won't. */
