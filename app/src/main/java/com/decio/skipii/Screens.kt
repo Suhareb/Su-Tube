@@ -493,7 +493,8 @@ fun LibraryScreen(
                 // Continue watching: what was started and isn't nearly done, with the time left.
                 val unfinished = lib.history.videos.distinctBy { it.id }.mapNotNull { v ->
                     val f = WatchedFilter.fraction(v)
-                    if (f != null && f > 0.01f && f < 0.8f && v.durationSec > 0) v to f else null
+                    val isShort = v.durationSec in 1..60 || ShortCheck.known(v.id) == true || HistorySections.shorts.any { it.item.id == v.id }
+                    if (f != null && f > 0.01f && f < 0.8f && v.durationSec > 0 && !isShort) v to f else null
                 }.take(15)
                 if (!pinHistory && unfinished.isNotEmpty()) {
                     item(key = "continueTitle") { SectionTitle(continueTitle) }
@@ -681,6 +682,12 @@ private fun LazyListScope.historyByDay(
     val shortsByDay = LinkedHashMap<String, MutableList<VideoItem>>()
     if (kind == 0 || kind == 2) HistorySections.shorts.forEach { s ->
         if (query.isEmpty() || s.item.title.contains(query, ignoreCase = true)) shortsByDay.getOrPut(s.date) { mutableListOf() } += s.item
+    }
+    // The Shorts filter lays them out just as All does (a row under each day), and also takes in any short that came as an ordinary card.
+    if (kind == 2) allVideos.filter { it.durationSec in 1..60 || ShortCheck.known(it.id) == true }.forEach { v ->
+        val day = HistorySections.dateOf(v.id) ?: TvSessions.anchorOf(v.id)?.let(HistorySections::dateOf) ?: firstDay
+        val row = shortsByDay.getOrPut(day) { mutableListOf() }
+        if (row.none { it.id == v.id }) row += v
     }
     val days = (order + byDay.keys + shortsByDay.keys).distinct().filter { it in byDay || it in shortsByDay }
     if (days.isEmpty() && finished && (query.isNotEmpty() || kind != 0)) {

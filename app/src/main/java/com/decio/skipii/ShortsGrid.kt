@@ -42,6 +42,9 @@ class ShortsGridState(private val scope: CoroutineScope) {
     private var job: Job? = null
     val hasMore: Boolean get() = next != null
 
+    /** Where the page after these starts (null when there is none): a Shorts list opened from the grid carries on from it. */
+    val nextToken: String? get() = next
+
     fun ensureLoaded() { if (!started) refresh() }
 
     fun refresh() {

@@ -481,7 +481,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, queueSwipe: Boolean = true, 
             Text(video.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(
-                listOfNotNull(video.channel.ifBlank { null }, video.views.takeIf { it >= 0 }?.let { viewsLine(it) }).joinDots(),
+                listOfNotNull(video.channel.ifBlank { null }, video.views.takeIf { it > 0 }?.let { viewsLine(it) }).joinDots(),
                 color = c.onSurfaceVariant,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -617,7 +617,7 @@ fun compactQuantity(n: Long): Long = when {
 fun metaLine(channel: String, views: Long, uploaded: String?): String =
     listOfNotNull(
         channel.ifBlank { null },
-        views.takeIf { it >= 0 }?.let { viewsLine(it) },
+        views.takeIf { it > 0 }?.let { viewsLine(it) },
         displayAge(uploaded)?.ifBlank { null },
     ).joinDots()
 

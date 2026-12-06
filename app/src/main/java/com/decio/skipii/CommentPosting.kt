@@ -121,6 +121,7 @@ object CommentPosting {
                 token = obj.collectStrings("token").firstOrNull()
             }
         }
+        if (token == null && PostThreads.isPost(videoId)) token = PostThreads.commentsToken(next)
         token?.let { loadPage(vp, it) }
     }
 

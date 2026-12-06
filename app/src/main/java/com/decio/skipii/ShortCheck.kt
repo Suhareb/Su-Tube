@@ -13,6 +13,9 @@ object ShortCheck {
     private val answers = ConcurrentHashMap<String, Boolean>()
     private val client by lazy { Net.client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
+    /** What an earlier check found for [id], or null when it hasn't been asked. */
+    fun known(id: String): Boolean? = answers[id]
+
     /** False too when it can't be told (offline, a consent page): the video then opens in the player as usual. */
     suspend fun isShort(id: String): Boolean {
         answers[id]?.let { return it }

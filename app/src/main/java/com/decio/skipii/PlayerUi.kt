@@ -282,7 +282,7 @@ fun PlayerScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         val stats = listOfNotNull(
-                            item.views.takeIf { it >= 0 }?.let { viewsLine(it) },
+                            item.views.takeIf { it > 0 }?.let { viewsLine(it) },
                             displayAge(item.uploaded)?.ifBlank { null },
                             details?.likes?.takeIf { it > 0 }?.let { plural(R.plurals.player_likes, compactQuantity(it), formatCount(it)) },
                         ).joinDots()

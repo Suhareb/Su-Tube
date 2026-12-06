@@ -56,6 +56,24 @@ object CommentFeed {
         return load(videoId)
     }
 
+    /**
+     * A comment's words with its links written out in full: YouTube shortens a link's shown text ("media.giphy.com/m…"),
+     * and the real address rides in the link's command (often behind a youtube.com/redirect), which a GIF needs.
+     */
+    private fun commentText(content: JSONObject?): String {
+        var text = content?.optString("content").orEmpty()
+        val runs = content?.optJSONArray("commandRuns") ?: return text.trim()
+        val found = (0 until runs.length()).mapNotNull { i ->
+            val run = runs.optJSONObject(i) ?: return@mapNotNull null
+            val endpoint = run.optJSONObject("onTap")?.optJSONObject("innertubeCommand")
+            val url = endpoint?.optJSONObject("urlEndpoint")?.optString("url")?.ifBlank { null } ?: return@mapNotNull null
+            val real = runCatching { android.net.Uri.parse(url).getQueryParameter("q") }.getOrNull()?.takeIf { it.startsWith("http") } ?: url
+            Triple(run.optInt("startIndex", -1), run.optInt("length", 0), real)
+        }.filter { it.first >= 0 && it.second > 0 && it.first + it.second <= text.length }.sortedByDescending { it.first }
+        for ((start, length, real) in found) text = text.substring(0, start) + real + text.substring(start + length)
+        return text.trim()
+    }
+
     private suspend fun load(videoId: String): CommentsPage = withContext(Dispatchers.IO) {
         var token: String? = null
         // A post's comments start from its own page, a video's from its watch page.
@@ -66,6 +84,7 @@ object CommentFeed {
                 token = obj.collectStrings("token").firstOrNull()
             }
         }
+        if (token == null && PostThreads.isPost(videoId)) token = PostThreads.commentsToken(watch)
         val chapters = parseChapters(watch)
         // No comments section at all: they're turned off for this video.
         val start = token ?: return@withContext CommentsPage(emptyList(), total = -1, disabled = true, next = null, chapters = chapters)
@@ -164,7 +183,7 @@ object CommentFeed {
             author = author?.optString("displayName").orEmpty(),
             channelId = author?.optString("channelId")?.takeIf { it.startsWith("UC") },
             avatar = author?.optString("avatarThumbnailUrl")?.ifBlank { null }?.let { if (it.startsWith("//")) "https:$it" else it },
-            text = props.optJSONObject("content")?.optString("content").orEmpty().trim(),
+            text = commentText(props.optJSONObject("content")),
             likes = toolbar?.optString("likeCountNotliked")?.let { InnerTube.parseViews(it) }?.takeIf { it > 0 }?.toInt() ?: 0,
             ago = props.optString("publishedTime").ifBlank { null },
             pinned = vm.has("pinnedText") || props.has("pinnedText"),

@@ -214,6 +214,15 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
+    /** The stream info gave no view count: asks the watch data for it, and shows it when it comes. */
+    private fun fillViews(d: VideoDetails) {
+        scope.launch {
+            val views = runCatching { InnerTube.viewCount(d.item.id) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(-1L)
+            val now = details
+            if (views > 0 && now != null && now.item.id == d.item.id) details = now.copy(item = now.item.copy(views = views))
+        }
+    }
+
     /** Starts YouTube's Mix for the open video (or, failing that, what it recommends next): TV-style endless play. */
     fun startTv() {
         val item = current ?: return
@@ -278,6 +287,7 @@ class PlayerState(private val scope: CoroutineScope) {
                     known[item.id] = d.item
                     captions.useTracks(d.captions)
                     if (d.chapters.isEmpty()) makeChapters(d)
+                    if (d.item.views <= 0) fillViews(d)
                     if (!d.playable) error = str(R.string.player_error_no_stream)
                     else if (startPlayback) startPlayback(d.item)
                 }

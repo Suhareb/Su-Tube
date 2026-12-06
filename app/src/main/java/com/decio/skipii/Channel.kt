@@ -703,7 +703,7 @@ internal fun ShortTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit
         Box(Modifier.fillMaxSize().drawBehind { drawRect(shade) })
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
             Text(short.title, color = Color.White, fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (short.views >= 0) Text(viewsLine(short.views), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (short.views > 0) Text(viewsLine(short.views), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

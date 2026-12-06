@@ -1339,12 +1339,23 @@ val LocalPlaybackPosition = androidx.compose.runtime.staticCompositionLocalOf<()
  */
 @Composable
 internal fun PostCommentsPreview(post: PostItem, onMore: () -> Unit) {
-    if (!PostThreads.has(post.id)) return
-    val state = remember(post.id) { PostThreads.stateFor(post.id) }
-    if (state.disabled) return
     val c = MaterialTheme.colorScheme
+    // A post with no comments yet only offers to write one (signed in); it reads nothing until it has some.
+    val any = post.comments?.trim()?.let { it.isNotEmpty() && it != "0" } == true
+    if (!any) {
+        if (Account.signedIn) Text(
+            stringResource(R.string.posts_comments_add), color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.pressable(pressedScale = 0.97f, onClick = onMore).padding(top = 6.dp, bottom = 10.dp),
+        )
+        return
+    }
+    val state = remember(post.id) { PostThreads.stateFor(post.id) }
+    if (state.disabled && state.error == null) return
     val top = state.comments.take(3)
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        if (top.isEmpty() && !state.loading) state.error?.let {
+            Text("Comments couldn't load (" + it.take(80) + ")", color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        }
         top.forEach { comment -> key(comment.id) { CommentRow(comment, state) } }
         val more = state.comments.size > 3 || state.hasMore
         if (state.loading && top.isEmpty()) {

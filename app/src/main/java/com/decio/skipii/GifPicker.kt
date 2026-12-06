@@ -52,7 +52,7 @@ class GifResult(val preview: String, val url: String)
 
 /** GIFs in comments: finding them (GIPHY, with the person's own key) and recognising them in a comment's text. */
 object CommentGifs {
-    private val link = Regex("https?://[^\\s<>\"]+")
+    private val link = Regex("(?:https?://)?(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}/[^\\s<>\"]+")
 
     suspend fun search(query: String): List<GifResult> = withContext(Dispatchers.IO) {
         val key = ApiKeys.giphy.ifBlank { throw IOException("no GIPHY key") }
@@ -77,7 +77,8 @@ object CommentGifs {
 
     /** The picture behind [url] when it is a GIF link, else null. */
     private fun asGif(url: String): String? {
-        val clean = url.trimEnd('.', ',', ')', '!', '?')
+        val raw = url.trimEnd('.', ',', ')', '!', '?')
+        val clean = if (raw.startsWith("http", ignoreCase = true)) raw else "https://$raw"
         val lower = clean.lowercase()
         return when {
             "giphy.com/media/" in lower || "i.giphy.com/" in lower || "media.tenor.com/" in lower -> if (lower.substringBefore('?').let { it.endsWith(".gif") || it.endsWith(".webp") }) clean else null
@@ -89,7 +90,7 @@ object CommentGifs {
 
     /** [text] without its GIF links, and the GIFs they point to. */
     fun split(text: String): Pair<String, List<String>> {
-        if ("http" !in text) return text to emptyList()
+        if ('/' !in text) return text to emptyList()
         val gifs = ArrayList<String>()
         val rest = link.replace(text) { m ->
             val gif = asGif(m.value)

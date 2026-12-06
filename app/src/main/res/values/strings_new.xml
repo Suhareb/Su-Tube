@@ -47,7 +47,7 @@
     <string name="shorts_grid_empty" translatable="false">No Shorts to show right now.</string>
     <string name="shorts_grid_retry" translatable="false">Try again</string>
     <string name="shorts_grid_title" translatable="false">Grid first</string>
-    <string name="shorts_grid_on_line" translatable="false">The Shorts tab opens as a grid; tapping a Short plays it in the usual player.</string>
+    <string name="shorts_grid_on_line" translatable="false">The Shorts tab opens as a grid to look through; tapping a Short opens it full-screen.</string>
     <string name="shorts_grid_off_line" translatable="false">The Shorts tab plays Shorts one after another, full screen.</string>
     <string name="posts_comments_more" translatable="false">Show more comments</string>
     <string name="posts_comments_add" translatable="false">Add a comment</string>

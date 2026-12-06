@@ -317,6 +317,8 @@ fun SkipiiApp() {
     // On Shorts the app's video waits, paused, out of sight (no mini-player).
     // Shorts as a grid (ShortsGrid.kt) is a page like the others: the full-screen Shorts player only runs when [immersive].
     var shortsGridShown by rememberSaveable { mutableStateOf(true) }
+    // The full-screen Shorts were opened from the grid: back goes to the grid, not off the tab.
+    var shortsFromGrid by remember { mutableStateOf(false) }
     val immersive = tab == Tab.Shorts && !(ShortsSetting.grid && shortsGridShown)
     val shortsGrid = remember { ShortsGridState(scope) }
     val hasMini = player.current != null && !immersive
@@ -373,6 +375,7 @@ fun SkipiiApp() {
 
     /** A channel's short tapped: Shorts plays the channel's list from it, the page waits for ‹ / Back. */
     fun openShorts(list: ShortsList) {
+        shortsFromGrid = false
         shortsBackTo = openChannel
         shortsListOnTab = immersive
         openChannel = null
@@ -435,6 +438,12 @@ fun SkipiiApp() {
 
     /** ‹ / Back on Shorts: to the tab it was opened from, or back to the channel page a short came from. */
     fun leaveShorts() {
+        if (shortsFromGrid) {
+            shortsFromGrid = false
+            shorts.closeList()
+            shortsGridShown = true
+            return
+        }
         val back = shortsBackTo
         shortsBackTo = null
         when {
@@ -538,7 +547,7 @@ fun SkipiiApp() {
             selected == tab && openPlaylist != null -> openPlaylist = null
             selected == tab -> scrollToTop[selected] = (scrollToTop[selected] ?: 0) + 1
             else -> {
-                if (selected == Tab.Shorts) { shortsFrom = tab; shortsGridShown = true }
+                if (selected == Tab.Shorts) { shortsFrom = tab; shortsGridShown = true; shortsFromGrid = false }
                 openPlaylist = null; openChannel = null; tab = selected
             }
         }
@@ -661,8 +670,12 @@ fun SkipiiApp() {
                 )
                 Tab.Shorts -> if (ShortsSetting.grid && shortsGridShown) ShortsGridScreen(
                     shortsGrid, contentPadding,
-                    // A short opens in the usual player (never straight into the full-screen Shorts feed).
-                    onOpen = { v -> player.open(v) },
+                    // A short opens full-screen in Shorts, on that one, with the rest of the grid after it.
+                    onOpen = { v ->
+                        val list = shortsGrid.items
+                        openShorts(ShortsList(list, list.indexOfFirst { it.id == v.id }.coerceAtLeast(0), shortsGrid.nextToken) { token -> InnerTube.shorts(token) })
+                        shortsFromGrid = true
+                    },
                     onAccount = { settingsOpen = true },
                     scrollToTop = scrollToTop[Tab.Shorts] ?: 0,
                 ) else ShortsScreen(

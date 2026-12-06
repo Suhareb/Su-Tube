@@ -577,6 +577,18 @@ object InnerTube {
         out.values.toList()
     }
 
+    /** A video's view count from its watch data (for when the stream info gave none); -1 when unknown. */
+    suspend fun viewCount(videoId: String): Long = withContext(Dispatchers.IO) {
+        var views = -1L
+        postAny("next", JSONObject().put("videoId", videoId)).walk { key, obj ->
+            if (views < 0 && key == "videoViewCountRenderer") {
+                views = obj.optString("originalViewCount").toLongOrNull()?.takeIf { it > 0 }
+                    ?: parseViews(obj.text("viewCount") ?: obj.text("shortViewCount"))
+            }
+        }
+        views
+    }
+
     suspend fun channels(): List<ChannelRef> = withContext(Dispatchers.IO) {
         val out = LinkedHashMap<String, ChannelRef>()
         post("browse", JSONObject().put("browseId", "FEchannels")).walk { key, obj ->

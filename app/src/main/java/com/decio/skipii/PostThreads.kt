@@ -32,10 +32,43 @@ object PostThreads {
     fun remember(postId: String, pageParams: String) { params[postId] = pageParams }
     fun has(postId: String) = params.containsKey(postId)
 
-    /** The post's page, with its comments section and the parameters for a new comment (blocking: call off the main thread). */
+    /**
+     * The post's page, with its comments section (blocking: call off the main thread). Its own page request first (the
+     * post's reply button gives the address); when that is missing or has no comments section, the post's web page.
+     */
     fun page(key: String): JSONObject {
-        val p = params[key.removePrefix(PREFIX)] ?: throw java.io.IOException("no page for this post")
-        return InnerTube.postAny("browse", JSONObject().put("browseId", "FEpost_detail").put("params", p))
+        val id = key.removePrefix(PREFIX)
+        params[id]?.let { p ->
+            runCatching { InnerTube.postAny("browse", JSONObject().put("browseId", "FEpost_detail").put("params", p)) }
+                .getOrNull()?.takeIf { commentsToken(it) != null }?.let { return it }
+        }
+        return webPage(id)
+    }
+
+    private fun webPage(id: String): JSONObject {
+        val request = okhttp3.Request.Builder().url("https://www.youtube.com/post/$id")
+            .header("User-Agent", Net.USER_AGENT).header("Accept-Language", "en-US,en;q=0.9").header("Cookie", "SOCS=CAI").build()
+        val html = Net.client.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) throw java.io.IOException("post page HTTP ${r.code}")
+            r.body?.string().orEmpty()
+        }
+        val marker = html.indexOf("ytInitialData")
+        val start = if (marker < 0) -1 else html.indexOf('{', marker)
+        val end = if (start < 0) -1 else html.indexOf(";</script>", start)
+        if (start < 0 || end < 0) throw java.io.IOException("no comments on the post page")
+        return JSONObject(html.substring(start, end))
+    }
+
+    /** Where a post page's comments start: the comments section's token, or failing that any continuation on the page. */
+    fun commentsToken(page: JSONObject): String? {
+        var token: String? = null
+        page.forEachObject { o ->
+            if (token == null && o.optString("sectionIdentifier") == "comment-item-section") token = o.collectStrings("token").firstOrNull()
+        }
+        if (token == null) page.forEachObject { o ->
+            if (token == null) o.optJSONObject("continuationItemRenderer")?.collectStrings("token")?.firstOrNull()?.let { token = it }
+        }
+        return token
     }
 
     /** The post's comments, loaded once and kept while the feed is scrolled. */
