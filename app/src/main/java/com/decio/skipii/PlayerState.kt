@@ -134,6 +134,11 @@ class PlayerState(private val scope: CoroutineScope) {
 
     // ── Signed-in account state for the open video (full sync) ──
     /** Like/subscribe state from the account; null while loading or signed out. */
+    /** Whether the open video is in Watch later (null: not known / signed out). */
+    var inWatchLater by mutableStateOf<Boolean?>(null)
+        private set
+    private var watchLaterBusy = false
+
     var accountState by mutableStateOf<VideoAccountState?>(null)
         private set
     private var originalLike = LikeStatus.None
@@ -200,12 +205,7 @@ class PlayerState(private val scope: CoroutineScope) {
                 val cues = CaptionFiles.load(track)
                 val intro = str(R.string.auto_chapter_intro)
                 val ms = d.item.durationSec * 1000L
-                // Gemini's, when the person gave a key and it answers; otherwise worked out here on the phone.
-                val gemini = if (ApiKeys.gemini.isNotBlank()) {
-                    runCatching { GeminiChapters.generate(cues, ms, intro) }
-                        .onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
-                } else emptyList()
-                gemini.ifEmpty { AutoChapters.generate(cues, ms, intro) }
+                AutoChapters.generate(cues, ms, intro)
             }.onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
             val now = details
             if (chapters.isNotEmpty() && now != null && now.item.id == d.item.id && now.chapters.isEmpty()) {
@@ -272,6 +272,7 @@ class PlayerState(private val scope: CoroutineScope) {
         comments.clearFor(item.id)
         captions.clear()
         accountState = null
+        inWatchLater = null
         loadAccountState(item.id)
         loadJob?.cancel()
         loadJob = scope.launch {
@@ -310,6 +311,18 @@ class PlayerState(private val scope: CoroutineScope) {
             runCatching { InnerTube.videoState(id) }
                 .onSuccess { if (current?.id == id) { accountState = it; originalLike = it.like } }
                 .onFailure { Log.w(TAG, "account state for $id", it) }
+        }
+        loadWatchLater(id)
+    }
+
+    private fun loadWatchLater(id: String) {
+        scope.launch {
+            runCatching { InnerTube.saveChoices(id) }
+                .onSuccess { list ->
+                    val wl = list.firstOrNull { it.id == "WL" }?.contains
+                    if (current?.id == id && !watchLaterBusy && wl != null) inWatchLater = wl
+                }
+                .onFailure { Log.w(TAG, "watch later state for $id", it) }
         }
     }
 
@@ -479,7 +492,9 @@ class PlayerState(private val scope: CoroutineScope) {
     fun refreshAccountState() {
         val item = current ?: return
         accountState = null
+        inWatchLater = null
         if (!Account.signedIn) return
+        loadWatchLater(item.id)
         scope.launch {
             runCatching { InnerTube.videoState(item.id) }
                 .onSuccess { if (current?.id == item.id) { accountState = it; originalLike = it.like } }
@@ -528,8 +543,27 @@ class PlayerState(private val scope: CoroutineScope) {
     fun saveToWatchLater(video: VideoItem) {
         scope.launch {
             runCatching { InnerTube.setInWatchLater(video.id, true) }
-                .onSuccess { actionMessage = str(R.string.player_saved_watch_later) }
+                .onSuccess { if (current?.id == video.id) inWatchLater = true; actionMessage = str(R.string.player_saved_watch_later) }
                 .onFailure { actionMessage = str(R.string.player_watch_later_failed); Log.w(TAG, "watch later ${video.id}", it) }
+        }
+    }
+
+    /** The Watch later button: lights up when saved, a second tap takes the video out again. */
+    fun toggleWatchLater(video: VideoItem) {
+        if (watchLaterBusy) return
+        val add = inWatchLater != true
+        val before = inWatchLater
+        watchLaterBusy = true
+        inWatchLater = add
+        scope.launch {
+            runCatching { InnerTube.setInWatchLater(video.id, add) }
+                .onSuccess { actionMessage = str(if (add) R.string.player_saved_watch_later else R.string.player_removed_watch_later) }
+                .onFailure {
+                    if (current?.id == video.id) inWatchLater = before
+                    actionMessage = str(R.string.player_watch_later_failed)
+                    Log.w(TAG, "watch later ${video.id}", it)
+                }
+            watchLaterBusy = false
         }
     }
 
@@ -589,6 +623,7 @@ class PlayerState(private val scope: CoroutineScope) {
     fun setInPlaylist(video: VideoItem, choice: PlaylistChoice, add: Boolean) {
         fun mark(value: Boolean?) {
             playlistChoices = playlistChoices?.map { if (it.id == choice.id) it.copy(contains = value) else it }
+            if (choice.id == "WL" && current?.id == video.id) inWatchLater = value ?: inWatchLater
         }
         mark(add)
         scope.launch {

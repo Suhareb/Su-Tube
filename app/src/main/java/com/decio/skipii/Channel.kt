@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Close
@@ -405,6 +406,17 @@ fun ChannelScreen(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (state.details != null) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Spacer(Modifier.width(8.dp))
+                CircleAction(Icons.Rounded.BarChart, stringResource(R.string.ui_channel_analytics)) {
+                    val id = state.details?.id ?: return@CircleAction
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://studio.youtube.com/channel/$id/analytics"))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
                 Spacer(Modifier.width(8.dp))
                 CircleAction(
                     if (state.searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,

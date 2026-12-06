@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -791,13 +792,13 @@ private fun AccountActions(state: PlayerState) {
     }
     // Watch later in one tap, before the playlists.
     ActionPill(
-        icon = Icons.Rounded.WatchLater,
+        icon = if (state.inWatchLater == true) Icons.Rounded.WatchLater else Icons.Outlined.WatchLater,
         label = null,
-        active = false,
-        flourish = null,
+        active = state.inWatchLater == true,
+        flourish = Flourish.Pop,
         shape = RoundedCornerShape(22.dp),
-        description = stringResource(R.string.ui_save_to_watch_later),
-    ) { state.current?.let(state::saveToWatchLater) }
+        description = stringResource(if (state.inWatchLater == true) R.string.player_remove_watch_later else R.string.ui_save_to_watch_later),
+    ) { state.current?.let(state::toggleWatchLater) }
     // Any of the account's playlists (GitHub issue #12).
     ActionPill(
         icon = Icons.Rounded.LibraryAdd,

@@ -61,4 +61,7 @@
     <string name="api_giphy_title" translatable="false">GIPHY API key (comment GIFs)</string>
     <string name="api_giphy_line" translatable="false">Adds a GIF button to the comment box. Get a free key at developers.giphy.com. GIFs post as a link, and show as animated pictures in comments here.</string>
     <string name="api_key_hint" translatable="false">Paste key</string>
+    <string name="ui_channel_analytics" translatable="false">Channel analytics</string>
+    <string name="player_removed_watch_later" translatable="false">Removed from Watch later</string>
+    <string name="player_remove_watch_later" translatable="false">Remove from Watch later</string>
 </resources>
