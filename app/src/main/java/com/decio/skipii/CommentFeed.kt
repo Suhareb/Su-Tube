@@ -150,7 +150,10 @@ object CommentFeed {
                     item.has("commentThreadRenderer") -> {
                         val thread = item.getJSONObject("commentThreadRenderer")
                         val repliesToken = thread.optJSONObject("replies")?.collectStrings("token")?.firstOrNull()
-                        thread.viewModel()?.let { vm -> parseComment(vm, entities, repliesToken)?.let(comments::add) }
+                        val vm = thread.viewModel()
+                        if (vm != null) parseComment(vm, entities, repliesToken)?.let(comments::add)
+                        // The older shape (posts' comments may still come this way): the comment's own renderer.
+                        else thread.optJSONObject("comment")?.optJSONObject("commentRenderer")?.let { parseLegacy(it, repliesToken) }?.let(comments::add)
                     }
                     // Reply pages list the comments themselves.
                     item.has("commentViewModel") -> item.viewModel()?.let { vm -> parseComment(vm, entities, null)?.let(comments::add) }
@@ -169,6 +172,25 @@ object CommentFeed {
         var found: JSONObject? = null
         walk { key, obj -> if (found == null && key == "commentViewModel" && obj.has("commentKey")) found = obj }
         return found
+    }
+
+    private fun parseLegacy(r: JSONObject, repliesToken: String?): Comment? {
+        val replyCount = r.optInt("replyCount", 0)
+        return Comment(
+            id = r.optString("commentId").ifBlank { return null },
+            author = r.text("authorText").orEmpty(),
+            channelId = r.optJSONObject("authorEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("UC") },
+            avatar = r.optJSONObject("authorThumbnail")?.collectStrings("url")?.lastOrNull()?.let { if (it.startsWith("//")) "https:$it" else it },
+            text = (r.text("contentText") ?: "").trim(),
+            likes = InnerTube.parseViews(r.text("voteCount") ?: r.optString("likeCount")).takeIf { it > 0 }?.toInt() ?: 0,
+            ago = r.text("publishedTimeText"),
+            pinned = r.has("pinnedCommentBadge"),
+            hearted = false,
+            replyCount = replyCount,
+            repliesToken = repliesToken?.takeIf { replyCount > 0 },
+            liked = false,
+            isCreator = r.optBoolean("authorIsChannelOwner"),
+        )
     }
 
     private fun parseComment(vm: JSONObject, entities: Map<String, JSONObject>, repliesToken: String?): Comment? {

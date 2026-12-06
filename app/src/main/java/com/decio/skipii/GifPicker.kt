@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -84,8 +84,21 @@ object CommentGifs {
             "giphy.com/media/" in lower || "i.giphy.com/" in lower || "media.tenor.com/" in lower -> if (lower.substringBefore('?').let { it.endsWith(".gif") || it.endsWith(".webp") }) clean else null
             "giphy.com/gifs/" in lower -> clean.substringBefore('?').trimEnd('/').substringAfterLast('-').substringAfterLast('/')
                 .takeIf { it.length in 8..30 }?.let { "https://media.giphy.com/media/$it/giphy.gif" }
+            "tenor.com/view/" in lower -> clean
+            lower.substringBefore('?').endsWith(".gifv") -> clean.substringBefore('?').dropLast(1)
             else -> if (lower.substringBefore('?').endsWith(".gif")) clean else null
         }
+    }
+
+    fun isTenorPage(url: String) = "tenor.com/view/" in url
+
+    /** A Tenor share link is a web page: the GIF's own address is read from it (no key needed). Null when it can't be found. */
+    suspend fun tenorPicture(page: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url(page).header("User-Agent", Net.USER_AGENT).build()
+            val html = Net.client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
+            Regex("https://media\\.tenor\\.com/[A-Za-z0-9_/\\-]+\\.gif").find(html)?.value
+        }.getOrNull()
     }
 
     /** [text] without its GIF links, and the GIFs they point to. */
@@ -103,17 +116,43 @@ object CommentGifs {
 /** A GIF inside a comment: animated, sized to sit under the words. */
 @Composable
 fun CommentGif(url: String) {
-    AsyncImage(
-        model = url,
-        contentDescription = stringResource(R.string.comments_gif),
-        contentScale = ContentScale.Fit,
-        modifier = Modifier
-            .padding(top = 6.dp)
-            .widthIn(max = 240.dp)
-            .heightIn(max = 220.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    )
+    val c = MaterialTheme.colorScheme
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var picture by remember(url) { mutableStateOf<String?>(if (CommentGifs.isTenorPage(url)) null else url) }
+    var failed by remember(url) { mutableStateOf(false) }
+    var ratio by remember(url) { mutableStateOf(1.4f) }
+    LaunchedEffect(url) {
+        if (CommentGifs.isTenorPage(url)) CommentGifs.tenorPicture(url)?.let { picture = it } ?: run { failed = true }
+    }
+    val shown = picture
+    when {
+        // A picture that can't be fetched or drawn stays reachable as the link it was.
+        failed -> Text(
+            url, color = c.primary, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp).pressable {
+                runCatching {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            },
+        )
+        shown == null -> Box(Modifier.padding(top = 6.dp).width(200.dp).aspectRatio(1.4f).clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerHighest))
+        else -> AsyncImage(
+            model = shown,
+            contentDescription = stringResource(R.string.comments_gif),
+            contentScale = ContentScale.Fit,
+            onSuccess = { s ->
+                val d = s.result.drawable
+                if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0) ratio = (d.intrinsicWidth.toFloat() / d.intrinsicHeight).coerceIn(0.4f, 3f)
+            },
+            onError = { failed = true },
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .width(if (ratio < 0.8f) 150.dp else 220.dp)
+                .aspectRatio(ratio)
+                .clip(RoundedCornerShape(12.dp))
+                .background(c.surfaceContainerHighest),
+        )
+    }
 }
 
 /** The GIF picker: GIPHY's trending GIFs, or the search typed; a tap hands back the GIF's link. */

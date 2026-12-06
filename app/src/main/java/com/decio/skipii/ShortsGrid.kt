@@ -1,6 +1,12 @@
 package com.decio.skipii
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,6 +96,20 @@ class ShortsGridState(private val scope: CoroutineScope) {
     }
 }
 
+/** A short in the grid: its tall cover, then its title (and views when known) underneath. */
+@Composable
+private fun ShortGridTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier.pressable(pressedScale = 0.97f, onClick = onClick)) {
+        Thumbnail(short.thumbnail, Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)), radius = 16)
+        Text(
+            short.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
+        )
+        if (short.views > 0) Text(viewsLine(short.views), color = c.onSurfaceVariant, fontSize = 11.5.sp, modifier = Modifier.padding(start = 2.dp, top = 1.dp))
+    }
+}
+
 @Composable
 fun ShortsGridScreen(
     state: ShortsGridState,
@@ -109,7 +129,7 @@ fun ShortsGridScreen(
                 items(rows.size, key = { rows[it].first().id }) { index ->
                     val row = rows[index]
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { short -> ShortTile(short, Modifier.weight(1f)) { onOpen(short) } }
+                        row.forEach { short -> ShortGridTile(short, Modifier.weight(1f)) { onOpen(short) } }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                     if (index >= rows.size - 3) LaunchedEffect(rows.size) { state.loadMore() }

@@ -763,7 +763,7 @@ fun LazyListScope.inlineComments(state: CommentsState) {
 
 /** Text field pinned to the bottom of the sheet; Send (or Enter) posts and dismisses the keyboard. */
 @Composable
-private fun Composer(state: CommentsState) {
+private fun Composer(state: CommentsState, showTime: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -792,8 +792,9 @@ private fun Composer(state: CommentsState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Puts the video's current time in the comment, to write about a scene.
             val now = LocalPlaybackPosition.current()
-            Text(
+            if (showTime) Text(
                 "+ (" + formatDuration(now) + ")",
+
                 color = c.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1,
                 modifier = Modifier
                     .pressable(pressedScale = 0.94f) {
@@ -805,7 +806,7 @@ private fun Composer(state: CommentsState) {
                     .background(c.onSurface.copy(alpha = 0.10f))
                     .padding(horizontal = 11.dp, vertical = 10.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            if (showTime) Spacer(Modifier.width(8.dp))
             // A GIF from GIPHY goes into the comment as its link.
             var gifOpen by remember { mutableStateOf(false) }
             Text(
@@ -1353,8 +1354,9 @@ internal fun PostCommentsPreview(post: PostItem, onMore: () -> Unit) {
     if (state.disabled && state.error == null) return
     val top = state.comments.take(3)
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        if (top.isEmpty() && !state.loading) state.error?.let {
-            Text("Comments couldn't load (" + it.take(80) + ")", color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        if (top.isEmpty() && !state.loading) {
+            val why = state.error?.take(80) ?: if (state.disabled) "no comments section on the post's page" else "none could be read"
+            Text("Comments couldn't be shown ($why)", color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
         }
         top.forEach { comment -> key(comment.id) { CommentRow(comment, state) } }
         val more = state.comments.size > 3 || state.hasMore
@@ -1467,6 +1469,6 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
                 item(key = "n-error") { Text(message, color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(20.dp)) }
             }
         }
-        if (Account.signedIn) Composer(state)
+        if (Account.signedIn) Composer(state, showTime = !isPost)
     }
 }

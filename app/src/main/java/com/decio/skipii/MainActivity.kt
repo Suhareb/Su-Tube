@@ -884,7 +884,12 @@ fun SkipiiApp() {
         )
         // With the controls on the video (PlayerControls) the open player has no bar:
         // the tabs step down as it opens and come back up as it collapses.
-        val navAway = { maxOf(settingsAway, if (PlayerControls.inBar) barAside else maxOf(barAside, ramp(morph.progress.value, 0f, 0.5f))) }
+        // The same for the comments window of a notification or a post: its box to write in sits at the bottom.
+        val commentsAway by animateFloatAsState(
+            if (commentTarget != null) 1f else 0f,
+            if (reduced) snap() else tween(280, easing = Motion.Emphasized), label = "commentsAway",
+        )
+        val navAway = { maxOf(settingsAway, commentsAway, if (PlayerControls.inBar) barAside else maxOf(barAside, ramp(morph.progress.value, 0f, 0.5f))) }
         // A tap anywhere outside the open card / list closes it (and goes no further).
         if (playerBar.scrimActive && playerOpen) {
             Box(

@@ -256,15 +256,9 @@ fun ListSearchField(value: String, onChange: (String) -> Unit, hint: String, mod
     }
 }
 
-/** Shorts as rows of 9:16 tiles; [onOpen] gets the tapped one's place in [shorts]. */
+/** Shorts as the same cards, one after another, that the All filter lists them in; [onOpen] gets the tapped one's place in [shorts]. */
 fun LazyListScope.shortRows(shorts: List<VideoItem>, perRow: Int, onOpen: (Int) -> Unit) {
-    val rows = shorts.withIndex().chunked(perRow)
-    items(rows, key = { "short-row-" + it.first().value.id }) { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.forEach { (i, s) -> ShortTile(s, Modifier.weight(1f)) { onOpen(i) } }
-            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
+    videoCards(shorts, (perRow / 2).coerceAtLeast(1)) { v -> onOpen(shorts.indexOfFirst { it.id == v.id }.coerceAtLeast(0)) }
 }
 
 /** Posts found by a search, as the Posts tab shows them. */
