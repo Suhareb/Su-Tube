@@ -258,7 +258,7 @@ fun ListSearchField(value: String, onChange: (String) -> Unit, hint: String, mod
 
 /** Shorts as the same cards, one after another, that the All filter lists them in; [onOpen] gets the tapped one's place in [shorts]. */
 fun LazyListScope.shortRows(shorts: List<VideoItem>, perRow: Int, onOpen: (Int) -> Unit) {
-    videoCards(shorts, (perRow / 2).coerceAtLeast(1)) { v -> onOpen(shorts.indexOfFirst { it.id == v.id }.coerceAtLeast(0)) }
+    videoCards(shorts, (perRow / 2).coerceAtLeast(1), onOpen = { v: VideoItem -> onOpen(shorts.indexOfFirst { it.id == v.id }.coerceAtLeast(0)) })
 }
 
 /** Posts found by a search, as the Posts tab shows them. */
