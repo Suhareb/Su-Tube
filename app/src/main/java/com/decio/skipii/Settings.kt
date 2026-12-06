@@ -1535,7 +1535,7 @@ private fun LiveActivitySetting(player: PlayerState) {
 private fun CaptionsPage() {
     val c = MaterialTheme.colorScheme
     val kept = CaptionTranslator.downloaded.filter { it != "en" }.sortedBy { CaptionNames.language(it) }
-    val rows = if (kept.isEmpty()) 10 else 11
+    val rows = if (kept.isEmpty()) 12 else 13
     Spacer(Modifier.height(14.dp))
     Joined(rows) { i, shape ->
         when (i) {
@@ -1585,6 +1585,8 @@ private fun CaptionsPage() {
                 "autodub", shape, stringResource(R.string.audio_auto_title), stringResource(R.string.audio_auto_line),
                 AudioTracks.allowAutoDub, icon = Icons.Rounded.Translate,
             ) { AudioTracks.chooseAutoDub(it) }
+            10 -> KeyRow("geminiKey", shape, stringResource(R.string.api_gemini_title), stringResource(R.string.api_gemini_line), ApiKeys.gemini) { ApiKeys.chooseGemini(it) }
+            11 -> KeyRow("giphyKey", shape, stringResource(R.string.api_giphy_title), stringResource(R.string.api_giphy_line), ApiKeys.giphy) { ApiKeys.chooseGiphy(it) }
             else -> SettingBox("kept", shape) {
                 Text(stringResource(R.string.captions_kept_languages), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))
@@ -1602,6 +1604,29 @@ private fun CaptionsPage() {
                     }
                 }
             }
+        }
+    }
+}
+
+/** A setting that holds a key typed or pasted in (masked), kept as it is typed. */
+@Composable
+private fun KeyRow(key: String, shape: Shape, title: String, line: String, value: String, onChange: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    SettingBox(key, shape) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(line, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceContainerHighest).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            if (value.isEmpty()) Text(stringResource(R.string.api_key_hint), color = c.onSurfaceVariant, fontSize = 15.sp)
+            BasicTextField(
+                value = value, onValueChange = onChange, singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                textStyle = TextStyle(color = c.onSurface, fontSize = 15.sp),
+                cursorBrush = SolidColor(c.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

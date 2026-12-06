@@ -375,7 +375,7 @@ private fun BoxScope.TvControls(
             TvKey(seekLabel(1), shown, onClick = { state.seekBy(SeekStep.ms) }) { ink -> Icon(seekIcon(forward = true), null, tint = ink, modifier = Modifier.size(28.dp)) }
             Spacer(Modifier.width(10.dp))
             if (details?.chapters.orEmpty().isNotEmpty()) {
-                TvKey(stringResource(R.string.bar_chapters), shown, modifier = Modifier.focusRequester(panelKeys.getValue(TvPanel.Chapters)), onClick = { onPanel(TvPanel.Chapters) }) { ink ->
+                TvKey(stringResource(if (details?.autoChapters == true) R.string.bar_chapters_auto else R.string.bar_chapters), shown, modifier = Modifier.focusRequester(panelKeys.getValue(TvPanel.Chapters)), onClick = { onPanel(TvPanel.Chapters) }) { ink ->
                     Icon(Icons.Rounded.Toc, null, tint = ink, modifier = Modifier.size(26.dp))
                 }
             }

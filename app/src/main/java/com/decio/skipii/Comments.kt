@@ -806,6 +806,22 @@ private fun Composer(state: CommentsState) {
                     .padding(horizontal = 11.dp, vertical = 10.dp),
             )
             Spacer(Modifier.width(8.dp))
+            // A GIF from GIPHY goes into the comment as its link.
+            var gifOpen by remember { mutableStateOf(false) }
+            Text(
+                "GIF", color = c.onSurface.copy(alpha = 0.7f), fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1,
+                modifier = Modifier.pressable(pressedScale = 0.94f) { gifOpen = true }.clip(CircleShape)
+                    .background(c.onSurface.copy(alpha = 0.10f)).padding(horizontal = 11.dp, vertical = 10.dp),
+            )
+            if (gifOpen) GifPickerSheet(
+                onPick = { url ->
+                    state.draft = if (state.draft.isBlank()) url else state.draft.trimEnd() + " " + url
+                    gifOpen = false
+                    runCatching { requester.requestFocus() }
+                },
+                onDismiss = { gifOpen = false },
+            )
+            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(c.surfaceContainerHighest)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -960,12 +976,15 @@ private fun CommentRow(
             // Translated into the chosen language (the translate button in the header), else as written.
             LaunchedEffect(comment.id, CommentTranslation.target) { if (CommentTranslation.enabled) CommentTranslation.request(comment) }
             val shownText = CommentTranslation.textFor(comment) ?: comment.text
-            val body = remember(shownText, c.primary) { linkedComment(shownText, c.primary, context, seek) }
-            Text(
+            // GIF links show as animated pictures under the words (GifPicker.kt).
+            val (words, gifs) = remember(shownText) { CommentGifs.split(shownText) }
+            val body = remember(words, c.primary) { linkedComment(words, c.primary, context, seek) }
+            if (words.isNotBlank() || gifs.isEmpty()) Text(
                 body, fontSize = 14.sp, lineHeight = 20.sp,
                 maxLines = if (compact) 3 else Int.MAX_VALUE,
                 overflow = if (compact) TextOverflow.Ellipsis else TextOverflow.Clip,
             )
+            if (!compact) gifs.forEach { CommentGif(it) }
             TranslatedNote(comment)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1387,8 +1406,9 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
             return@LaunchedEffect
         }
         if (!pinned) { pinned = true; state.pinFirst(id) }
-        if (!isReply) return@LaunchedEffect
+        // The comment the notification is about is marked (a like on a comment, or a reply to it), ready to answer.
         state.highlightId = commentId
+        if (!isReply) return@LaunchedEffect
         val replies = state.replies[id]
         if (replies == null) {
             state.loadReplies(parent)

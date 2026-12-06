@@ -51,4 +51,14 @@
     <string name="shorts_grid_off_line" translatable="false">The Shorts tab plays Shorts one after another, full screen.</string>
     <string name="posts_comments_more" translatable="false">Show more comments</string>
     <string name="posts_comments_add" translatable="false">Add a comment</string>
+    <string name="bar_chapters_auto" translatable="false">Chapters (auto generated)</string>
+    <string name="comments_gif" translatable="false">GIF</string>
+    <string name="comments_gif_search" translatable="false">Search GIFs</string>
+    <string name="comments_gif_none" translatable="false">No GIFs found</string>
+    <string name="comments_gif_needs_key" translatable="false">GIFs need a GIPHY API key. Add yours in Settings › Captions &amp; Dubbing › GIPHY API key.</string>
+    <string name="api_gemini_title" translatable="false">Gemini API key (chapters)</string>
+    <string name="api_gemini_line" translatable="false">With a key, chapters for videos without any are written by Gemini (the captions are sent to Google with your key). Without one, they are worked out on this phone.</string>
+    <string name="api_giphy_title" translatable="false">GIPHY API key (comment GIFs)</string>
+    <string name="api_giphy_line" translatable="false">Adds a GIF button to the comment box. Get a free key at developers.giphy.com. GIFs post as a link, and show as animated pictures in comments here.</string>
+    <string name="api_key_hint" translatable="false">Paste key</string>
 </resources>

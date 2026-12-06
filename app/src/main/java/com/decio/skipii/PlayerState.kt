@@ -198,7 +198,14 @@ class PlayerState(private val scope: CoroutineScope) {
         scope.launch {
             val chapters = runCatching {
                 val cues = CaptionFiles.load(track)
-                AutoChapters.generate(cues, d.item.durationSec * 1000L, str(R.string.auto_chapter_intro))
+                val intro = str(R.string.auto_chapter_intro)
+                val ms = d.item.durationSec * 1000L
+                // Gemini's, when the person gave a key and it answers; otherwise worked out here on the phone.
+                val gemini = if (ApiKeys.gemini.isNotBlank()) {
+                    runCatching { GeminiChapters.generate(cues, ms, intro) }
+                        .onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
+                } else emptyList()
+                gemini.ifEmpty { AutoChapters.generate(cues, ms, intro) }
             }.onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
             val now = details
             if (chapters.isNotEmpty() && now != null && now.item.id == d.item.id && now.chapters.isEmpty()) {

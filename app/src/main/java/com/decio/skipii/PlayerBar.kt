@@ -1037,7 +1037,10 @@ private fun BarChaptersList(bar: PlayerBarState, player: PlayerState, gate: () -
                 },
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text(stringResource(R.string.bar_chapters), color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(if (details.autoChapters) R.string.bar_chapters_auto else R.string.bar_chapters),
+                color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f),
+            )
             Text(stringResource(R.string.bar_chapter_position, current + 1, chapters.size), color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         LazyColumn(

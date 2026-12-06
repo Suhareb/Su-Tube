@@ -149,7 +149,9 @@ object Inbox {
                     ?.optString("videoId")?.ifBlank { null }
                 val link = obj.optJSONObject("navigationEndpoint")?.optJSONObject("commandMetadata")
                     ?.optJSONObject("webCommandMetadata")?.optString("url").orEmpty()
+                // The comment a notification is about rides in the link (`lc=`), also when YouTube nests the link elsewhere.
                 val lc = link.substringAfter("lc=", "").substringBefore('&').ifBlank { null }
+                    ?: Regex("[?&]lc=([A-Za-z0-9_.\\-]+)").find(obj.toString())?.groupValues?.get(1)
                 out += InboxItem(
                     text = text,
                     time = obj.text("sentTimeText"),
