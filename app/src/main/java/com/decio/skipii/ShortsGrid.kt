@@ -34,6 +34,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /** The Shorts tab's grid: YouTube's short feed as a page of covers to look through first (the Shorts setting "Grid first"). */
 class ShortsGridState(private val scope: CoroutineScope) {
@@ -47,6 +50,30 @@ class ShortsGridState(private val scope: CoroutineScope) {
     private var started = false
     private var job: Job? = null
     val hasMore: Boolean get() = next != null
+
+    /** Titles of the shorts the feed gave without one (it carries only ids and covers), read as the rows come on screen. */
+    val titles = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    private val asked = HashSet<String>()
+    private val gate = kotlinx.coroutines.sync.Semaphore(4)
+
+    fun resolveTitles(shorts: List<VideoItem>) {
+        shorts.filter { it.title.isBlank() && asked.add(it.id) }.forEach { short ->
+            scope.launch {
+                gate.withPermit {
+                    val title = runCatching {
+                        withContext(Dispatchers.IO) {
+                            val url = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/shorts/" + short.id
+                            val request = okhttp3.Request.Builder().url(url).header("User-Agent", Net.USER_AGENT).build()
+                            Net.client.newCall(request).execute().use { r ->
+                                if (r.isSuccessful) org.json.JSONObject(r.body?.string().orEmpty()).optString("title") else ""
+                            }
+                        }
+                    }.onFailure { if (it is CancellationException) throw it }.getOrDefault("")
+                    if (title.isNotBlank()) titles[short.id] = title else asked.remove(short.id)
+                }
+            }
+        }
+    }
 
     /** Where the page after these starts (null when there is none): a Shorts list opened from the grid carries on from it. */
     val nextToken: String? get() = next
@@ -98,12 +125,12 @@ class ShortsGridState(private val scope: CoroutineScope) {
 
 /** A short in the grid: its tall cover, then its title (and views when known) underneath. */
 @Composable
-private fun ShortGridTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit) {
+private fun ShortGridTile(short: VideoItem, title: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(modifier.pressable(pressedScale = 0.97f, onClick = onClick)) {
         Thumbnail(short.thumbnail, Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)), radius = 16)
-        Text(
-            short.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp,
+        if (title.isNotBlank()) Text(
+            title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )
         if (short.views > 0) Text(viewsLine(short.views), color = c.onSurfaceVariant, fontSize = 11.5.sp, modifier = Modifier.padding(start = 2.dp, top = 1.dp))
@@ -128,8 +155,9 @@ fun ShortsGridScreen(
             LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
                 items(rows.size, key = { rows[it].first().id }) { index ->
                     val row = rows[index]
+                    LaunchedEffect(row.map { it.id }) { state.resolveTitles(row) }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { short -> ShortGridTile(short, Modifier.weight(1f)) { onOpen(short) } }
+                        row.forEach { short -> ShortGridTile(short, short.title.ifBlank { state.titles[short.id].orEmpty() }, Modifier.weight(1f)) { onOpen(short) } }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                     if (index >= rows.size - 3) LaunchedEffect(rows.size) { state.loadMore() }
