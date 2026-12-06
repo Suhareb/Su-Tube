@@ -1535,7 +1535,7 @@ private fun LiveActivitySetting(player: PlayerState) {
 private fun CaptionsPage() {
     val c = MaterialTheme.colorScheme
     val kept = CaptionTranslator.downloaded.filter { it != "en" }.sortedBy { CaptionNames.language(it) }
-    val rows = if (kept.isEmpty()) 12 else 13
+    val rows = if (kept.isEmpty()) 11 else 12
     Spacer(Modifier.height(14.dp))
     Joined(rows) { i, shape ->
         when (i) {
@@ -1586,7 +1586,6 @@ private fun CaptionsPage() {
                 AudioTracks.allowAutoDub, icon = Icons.Rounded.Translate,
             ) { AudioTracks.chooseAutoDub(it) }
             10 -> KeyRow("geminiKey", shape, stringResource(R.string.api_gemini_title), stringResource(R.string.api_gemini_line), ApiKeys.gemini) { ApiKeys.chooseGemini(it) }
-            11 -> KeyRow("giphyKey", shape, stringResource(R.string.api_giphy_title), stringResource(R.string.api_giphy_line), ApiKeys.giphy) { ApiKeys.chooseGiphy(it) }
             else -> SettingBox("kept", shape) {
                 Text(stringResource(R.string.captions_kept_languages), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))

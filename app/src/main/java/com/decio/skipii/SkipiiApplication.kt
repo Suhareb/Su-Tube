@@ -89,10 +89,6 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
     // Thumbnails are in every list and the player; a short crossfade replaces pop-in.
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .crossfade(180)
-        // Animated GIFs (comments).
-        .components {
-            if (android.os.Build.VERSION.SDK_INT >= 28) add(coil.decode.ImageDecoderDecoder.Factory()) else add(coil.decode.GifDecoder.Factory())
-        }
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.25).build() }
         .build()
 }

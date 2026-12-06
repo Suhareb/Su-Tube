@@ -13,23 +13,13 @@ object ApiKeys {
     var gemini by mutableStateOf("")
         private set
 
-    /** GIPHY key: with one, comments get a GIF button. */
-    var giphy by mutableStateOf("")
-        private set
-
     fun init(context: Context) {
         prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
         gemini = prefs?.getString("gemini_key", "").orEmpty()
-        giphy = prefs?.getString("giphy_key", "").orEmpty()
     }
 
     fun chooseGemini(value: String) {
         gemini = value.trim()
         prefs?.edit()?.putString("gemini_key", gemini)?.apply()
-    }
-
-    fun chooseGiphy(value: String) {
-        giphy = value.trim()
-        prefs?.edit()?.putString("giphy_key", giphy)?.apply()
     }
 }
