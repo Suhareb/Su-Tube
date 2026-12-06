@@ -114,7 +114,7 @@ object CommentPosting {
 
     private fun loadFirstPage(videoId: String, vp: VideoParams) {
         vp.started = true
-        val next = InnerTube.post("next", JSONObject().put("videoId", videoId))
+        val next = if (PostThreads.isPost(videoId)) PostThreads.page(videoId) else InnerTube.post("next", JSONObject().put("videoId", videoId))
         var token: String? = null
         next.forEachObject { obj ->
             if (token == null && obj.optString("sectionIdentifier") == "comment-item-section") {

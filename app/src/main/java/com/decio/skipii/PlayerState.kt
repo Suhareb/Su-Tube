@@ -216,6 +216,7 @@ class PlayerState(private val scope: CoroutineScope) {
                 .ifEmpty { details?.related.orEmpty() }
             val rest = mix.filter { it.id != item.id }
             if (rest.isEmpty()) { actionMessage = str(R.string.player_start_tv_none); return@launch }
+            TvSessions.begin(item, listOf(item) + rest)
             playAll(listOf(item) + rest, shuffle = false)
             actionMessage = str(R.string.player_start_tv_started, rest.size)
         }
@@ -238,6 +239,7 @@ class PlayerState(private val scope: CoroutineScope) {
 
     private fun show(item: VideoItem, startPlayback: Boolean) {
         openedAt = android.os.SystemClock.elapsedRealtime()
+        TvSessions.onShow(item.id)
         Log.i("SkipiiTime", "open ${item.id}")
         if (startPlayback) Net.prewarmMediaConnection()
         current = item
@@ -811,6 +813,7 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
     fun close() {
+        TvSessions.end()
         loadJob?.cancel()
         controller?.run { stop(); clearMediaItems() }
         queue = emptyList()

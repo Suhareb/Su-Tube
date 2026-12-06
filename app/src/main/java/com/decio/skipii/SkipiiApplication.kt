@@ -37,6 +37,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         AudioOnly.init(this)
         PlayerControls.init(this)
         AudioTracks.init(this)
+        TvSessions.init(this)
         FullscreenZoom.init(this)
         FullscreenSwipes.init(this)
         SeekStep.init(this)

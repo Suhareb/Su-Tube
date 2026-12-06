@@ -1644,12 +1644,17 @@ private fun SponsorBlockPage() {
 private fun ShortsPage() {
     val context = LocalContext.current
     Spacer(Modifier.height(14.dp))
-    Joined(1) { _, shape ->
-        SwitchSetting(
+    Joined(2) { i, shape ->
+        if (i == 0) SwitchSetting(
             "shorts", shape, stringResource(R.string.ui_shorts),
             stringResource(if (ShortsSetting.enabled) R.string.ui_shorts_on_line else R.string.ui_shorts_off_line),
             ShortsSetting.enabled, icon = Icons.Rounded.SlowMotionVideo,
         ) { ShortsSetting.set(context, it) }
+        else SwitchSetting(
+            "shortsGrid", shape, stringResource(R.string.shorts_grid_title),
+            stringResource(if (ShortsSetting.grid) R.string.shorts_grid_on_line else R.string.shorts_grid_off_line),
+            ShortsSetting.grid, icon = Icons.Rounded.SlowMotionVideo, enabled = ShortsSetting.enabled,
+        ) { ShortsSetting.setGrid(it) }
     }
 }
 

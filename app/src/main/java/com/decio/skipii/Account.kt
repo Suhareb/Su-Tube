@@ -223,9 +223,14 @@ object Account {
         session++
     }
 
+    /** Set by the app: closes the open video before an account switch. */
+    var beforeSwitch: (() -> Unit)? = null
+
     /** Switches to another signed-in account (one of [others]); the current one stays signed in, parked. */
     fun switchTo(id: String) {
         val target = parked[id] ?: return
+        // Whatever is playing (or paused in the mini-player) closes first, so it can't land in the other account's history.
+        beforeSwitch?.invoke()
         val current = snapshot()
         parked.remove(id)
         if (current != null) parked[current.id] = current

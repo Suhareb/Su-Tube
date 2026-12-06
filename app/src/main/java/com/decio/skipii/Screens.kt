@@ -404,6 +404,9 @@ fun LibraryScreen(
     scrollToTop: Int = 0,
 ) {
     val signedIn = Account.signedIn
+    // A Start TV playlist in the history plays its whole line-up; any other entry opens as usual.
+    val playAllTv = LocalPlayAll.current
+    val openHistory: (VideoItem) -> Unit = { v -> if (TvSessions.isMix(v.id)) playAllTv(TvSessions.videosOf(v.id), false) else onOpen(v) }
     // The history row expanded into the whole list ("Show all"), and what's typed in its search box.
     var historyOpen by rememberSaveable { mutableStateOf(false) }
     var historyQuery by rememberSaveable { mutableStateOf("") }
@@ -503,13 +506,15 @@ fun LibraryScreen(
                     }
                 }
                 if (!pinHistory) item(key = "historyTitle") { historyHeader() }
+                // Start TV sessions of two or more videos stand as one playlist entry (TvSessions.kt).
+                val tvVersion = TvSessions.version
                 // Expanded: the whole history as cards that keep loading as it's scrolled (heading and search sit above).
                 if (pinHistory) {
-                    val all = lib.history.videos.distinctBy { it.id }
+                    val all = TvSessions.collapse(lib.history.videos.distinctBy { it.id })
                     val query = historyQuery.trim()
                     val matches = if (query.isEmpty()) all else all.filter { it.title.contains(query, ignoreCase = true) || it.channel.contains(query, ignoreCase = true) }
                     historyByDay(
-                        matches, query, historyKind, columns, onOpen, openShorts,
+                        matches, query, historyKind, columns, openHistory, openShorts,
                         finished = !lib.history.hasMore && !lib.history.loading,
                         noMatch = noMatch,
                     )
@@ -522,13 +527,13 @@ fun LibraryScreen(
                     }
                 } else {
                     item(key = "history") {
-                        val history = lib.history.videos
+                        val history = TvSessions.collapse(lib.history.videos)
                         when {
                             history.isNotEmpty() -> LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                items(history.take(20), key = { "h-" + it.id }) { video -> HistoryCard(video) { onOpen(video) } }
+                                items(history.take(20), key = { "h-" + it.id }) { video -> HistoryCard(video) { openHistory(video) } }
                             }
                             lib.history.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
                                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
@@ -672,7 +677,7 @@ private fun LazyListScope.historyByDay(
     // Watched here just now, with no heading from YouTube yet: under the first (the latest) day.
     val firstDay = order.firstOrNull() ?: "Today"
     val byDay = LinkedHashMap<String, MutableList<VideoItem>>()
-    videos.forEach { v -> byDay.getOrPut(HistorySections.dateOf(v.id) ?: firstDay) { mutableListOf() } += v }
+    videos.forEach { v -> byDay.getOrPut(HistorySections.dateOf(v.id) ?: TvSessions.anchorOf(v.id)?.let(HistorySections::dateOf) ?: firstDay) { mutableListOf() } += v }
     val shortsByDay = LinkedHashMap<String, MutableList<VideoItem>>()
     if (kind == 0 || kind == 2) HistorySections.shorts.forEach { s ->
         if (query.isEmpty() || s.item.title.contains(query, ignoreCase = true)) shortsByDay.getOrPut(s.date) { mutableListOf() } += s.item

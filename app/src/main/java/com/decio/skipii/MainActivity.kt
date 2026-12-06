@@ -315,7 +315,11 @@ fun SkipiiApp() {
         if (WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding() > 0.dp) 10.dp else 0.dp
     var optionsFor by remember { mutableStateOf<VideoItem?>(null) }
     // On Shorts the app's video waits, paused, out of sight (no mini-player).
-    val hasMini = player.current != null && tab != Tab.Shorts
+    // Shorts as a grid (ShortsGrid.kt) is a page like the others: the full-screen Shorts player only runs when [immersive].
+    var shortsGridShown by rememberSaveable { mutableStateOf(true) }
+    val immersive = tab == Tab.Shorts && !(ShortsSetting.grid && shortsGridShown)
+    val shortsGrid = remember { ShortsGridState(scope) }
+    val hasMini = player.current != null && !immersive
     // Lists scroll fully clear of the floating nav (and mini-player when present). A wide window
     // has the rail instead of the nav; only the mini-player card (bottom right) needs clearing.
     val contentPadding = if (wide) PaddingValues(bottom = stackBottom + 0.dp + 16.dp)
@@ -324,7 +328,7 @@ fun SkipiiApp() {
     )
     // On a wide window the pages start right of the rail (none on Shorts: a short takes the whole height).
     val railStart = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues().calculateStartPadding(LayoutDirection.Ltr)
-    val showRail = wide && tab != Tab.Shorts
+    val showRail = wide && !immersive
     val pagesStart = if (showRail) RailWidth + railStart else 0.dp
 
     // Fullscreen is whenever the open player is shown in landscape (rotation or button).
@@ -370,8 +374,9 @@ fun SkipiiApp() {
     /** A channel's short tapped: Shorts plays the channel's list from it, the page waits for ‹ / Back. */
     fun openShorts(list: ShortsList) {
         shortsBackTo = openChannel
-        shortsListOnTab = tab == Tab.Shorts
+        shortsListOnTab = immersive
         openChannel = null
+        shortsGridShown = false
         shorts.openList(list)
         if (tab != Tab.Shorts) { shortsFrom = tab; tab = Tab.Shorts }
     }
@@ -451,11 +456,11 @@ fun SkipiiApp() {
         else if (tvPlayerWasOpen) { tvPlayerWasOpen = false; TvFocusMemory.opener?.focusWhenReady() }
     }
     BackHandler(enabled = player.expanded) { player.expanded = false }
-    BackHandler(enabled = !player.expanded && tab != Tab.Home && openPlaylist == null) { if (tab == Tab.Shorts) leaveShorts() else tab = Tab.Home }
+    BackHandler(enabled = !player.expanded && tab != Tab.Home && openPlaylist == null) { if (immersive) leaveShorts() else tab = Tab.Home }
     BackHandler(enabled = !player.expanded && openPlaylist != null) { openPlaylist = null }
     BackHandler(enabled = signingIn) { signingIn = false }
     BackHandler(enabled = !player.expanded && openChannel != null && !(playlistOverChannel && openPlaylist != null)) { openChannel = null }
-    BackHandler(enabled = tab == Tab.Shorts && shorts.commentsOpen) { shorts.commentsOpen = false }
+    BackHandler(enabled = immersive && shorts.commentsOpen) { shorts.commentsOpen = false }
     // Registered last so it wins: in fullscreen, Back returns to the portrait player first.
     BackHandler(enabled = showFullscreen) { orientation.exitFullscreen() }
 
@@ -480,10 +485,10 @@ fun SkipiiApp() {
     // Shorts (Shorts.kt) play on their own players: the app's video pauses on the way in and
     // carries on, from the same spot in the mini-player, on the way out (Derek, 2026-10-28).
     // One progress turns the tab bar into the glass bar: 620 ms in, 460 ms out, both moving at once.
-    val shortsMorph = remember { androidx.compose.animation.core.Animatable(if (tab == Tab.Shorts) 1f else 0f) }
+    val shortsMorph = remember { androidx.compose.animation.core.Animatable(if (immersive) 1f else 0f) }
     var resumeMain by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(tab) {
-        if (tab == Tab.Shorts) {
+    LaunchedEffect(immersive) {
+        if (immersive) {
             resumeMain = resumeMain || player.isPlaying
             player.controller?.pause()
             player.setVideoAside(true)
@@ -499,13 +504,13 @@ fun SkipiiApp() {
     // Shorts turned off (account sheet) while it was the tab: back to where it was opened from.
     LaunchedEffect(PostsSetting.enabled) { if (!PostsSetting.enabled && tab == Tab.Posts) tab = Tab.Home }
     LaunchedEffect(ShortsSetting.enabled) { if (!ShortsSetting.enabled && tab == Tab.Shorts) tab = shortsFrom }
-    LaunchedEffect(tab == Tab.Shorts) {
-        if (tab == Tab.Shorts) shortsMorph.animateTo(1f, if (reduced) snap() else tween(ShortsEnterMs, easing = androidx.compose.animation.core.LinearEasing))
+    LaunchedEffect(immersive) {
+        if (immersive) shortsMorph.animateTo(1f, if (reduced) snap() else tween(ShortsEnterMs, easing = androidx.compose.animation.core.LinearEasing))
         else shortsMorph.animateTo(0f, if (reduced) snap() else tween(ShortsExitMs, easing = ShortsExitEasing))
     }
     val shortsShown by remember { derivedStateOf { shortsMorph.value > 0f } }
     SideEffect {
-        StatusBarOverVideo.shorts = tab == Tab.Shorts && openChannel == null
+        StatusBarOverVideo.shorts = immersive && openChannel == null
         shorts.onMessage = { player.actionMessage = it }
         shorts.mainBusy = { player.isBuffering }
     }
@@ -533,15 +538,16 @@ fun SkipiiApp() {
             selected == tab && openPlaylist != null -> openPlaylist = null
             selected == tab -> scrollToTop[selected] = (scrollToTop[selected] ?: 0) + 1
             else -> {
-                if (selected == Tab.Shorts) shortsFrom = tab
+                if (selected == Tab.Shorts) { shortsFrom = tab; shortsGridShown = true }
                 openPlaylist = null; openChannel = null; tab = selected
             }
         }
     }
 
     // A channel opened from Shorts sits over the short, which waits paused.
-    SideEffect { shorts.cover(tab == Tab.Shorts && openChannel != null) }
-    BackHandler(enabled = tab == Tab.Shorts && shorts.channelMenu) { shorts.channelMenu = false }
+    SideEffect { shorts.cover(immersive && openChannel != null) }
+    SideEffect { Account.beforeSwitch = { player.close() } }
+    BackHandler(enabled = immersive && shorts.channelMenu) { shorts.channelMenu = false }
 
     // The floating mini-player's resting place: which side, and how far down (a share of the window's
     // height; negative = the default spot, just above the tab bar). The drag offsets are the live finger.
@@ -610,7 +616,7 @@ fun SkipiiApp() {
             // In picture-in-picture only the PiP view below shows the video.
             LocalVideoSurface provides if (pip.active) NoVideoSurface else sharedSurface,
             LocalPictureInPicture provides pip,
-            LocalVideoMenu provides { optionsFor = it },
+            LocalVideoMenu provides { if (!TvSessions.isMix(it.id)) optionsFor = it },
             LocalChannelOpener provides { url -> showChannel(url) },
             LocalVideoOpener provides { video -> openVideo(video) },
             LocalSignIn provides { signingIn = true },
@@ -618,7 +624,7 @@ fun SkipiiApp() {
                 player.expanded = false
                 openShorts(ShortsList(shorts, start, InnerTube.reelSequenceParams(shorts.last().id)) { token -> InnerTube.shorts(token) })
             },
-            LocalAccountChanged provides { lib.reset(); player.refreshAccountState() },
+            LocalAccountChanged provides { lib.reset(); player.refreshAccountState(); PostThreads.reset() },
             LocalCommentsOpener provides { target -> player.expanded = false; settingsOpen = false; commentTarget = target },
             LocalSeek provides { ms -> player.seekTo(ms) },
             LocalPlaybackPosition provides { player.positionMs },
@@ -653,7 +659,13 @@ fun SkipiiApp() {
                     onSignIn = { signingIn = true }, onAccount = { settingsOpen = true },
                     scrollToTop = scrollToTop[Tab.Subscriptions] ?: 0,
                 )
-                Tab.Shorts -> ShortsScreen(
+                Tab.Shorts -> if (ShortsSetting.grid && shortsGridShown) ShortsGridScreen(
+                    shortsGrid, contentPadding,
+                    // A short opens in the usual player (never straight into the full-screen Shorts feed).
+                    onOpen = { v -> player.open(v) },
+                    onAccount = { settingsOpen = true },
+                    scrollToTop = scrollToTop[Tab.Shorts] ?: 0,
+                ) else ShortsScreen(
                     shorts, { shortsMorph.value }, overlayBottom = stackBottom + GlassHeight + 16.dp,
                     shortFocus = shortFocus, barFocus = if (tv) shortsBarFocus else null,
                 )

@@ -58,7 +58,9 @@ object CommentFeed {
 
     private suspend fun load(videoId: String): CommentsPage = withContext(Dispatchers.IO) {
         var token: String? = null
-        val watch = InnerTube.postAny("next", JSONObject().put("videoId", videoId))
+        // A post's comments start from its own page, a video's from its watch page.
+        val watch = if (PostThreads.isPost(videoId)) PostThreads.gate.withPermit { PostThreads.page(videoId) }
+        else InnerTube.postAny("next", JSONObject().put("videoId", videoId))
         watch.forEachObject { obj ->
             if (token == null && obj.optString("sectionIdentifier") == "comment-item-section") {
                 token = obj.collectStrings("token").firstOrNull()

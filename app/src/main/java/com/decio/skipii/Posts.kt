@@ -227,6 +227,16 @@ internal fun parsePost(obj: JSONObject, channelId: String, channelName: String, 
     val choices = attachment?.optJSONObject("pollRenderer")?.optJSONArray("choices")
     val poll = if (choices == null) emptyList() else (0 until choices.length()).mapNotNull { choices.optJSONObject(it)?.text("text") }
     val published = obj.text("publishedTimeText")
+    // The post's page (reply button), where its comments are: PostThreads.kt.
+    var pageParams: String? = null
+    obj.optJSONObject("actionButtons")?.walk { key, o ->
+        if (pageParams == null && key == "navigationEndpoint") {
+            val be = o.optJSONObject("browseEndpoint")
+            val p = be?.optString("params").orEmpty()
+            if (p.isNotBlank() && (be?.optString("browseId") == "FEpost_detail" || o.toString().contains("/post/"))) pageParams = p
+        }
+    }
+    pageParams?.let { PostThreads.remember(id, it) }
     val author = obj.optJSONObject("authorEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("UC") }
     return PostItem(
         id = id,
@@ -400,6 +410,7 @@ internal fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: ()
                 )
             }
         }
+        val openComments = LocalCommentsOpener.current
         val counts = listOfNotNull(
             post.likes?.takeIf { it.isNotBlank() }?.let { "$it likes" },
             post.comments?.takeIf { it.isNotBlank() }?.let { "$it comments" },
@@ -407,6 +418,10 @@ internal fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: ()
         if (counts.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(counts.joinToString(" · "), color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        // The top three comments, then the whole thread in its own window.
+        PostCommentsPreview(post) {
+            openComments(CommentTarget(PostThreads.key(post.id), post.text.take(160).ifBlank { post.channelName }, post.image ?: post.avatar, null))
         }
     }
 }

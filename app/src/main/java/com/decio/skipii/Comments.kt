@@ -104,6 +104,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1313,6 +1314,34 @@ val LocalPlaybackPosition = androidx.compose.runtime.staticCompositionLocalOf<()
 
 
 
+/**
+ * A post's comments in its card: the top three as the video's comments show them, then a row that opens the whole
+ * thread (and the box to write one) in its own window. Nothing shows for a post whose comments are off.
+ */
+@Composable
+internal fun PostCommentsPreview(post: PostItem, onMore: () -> Unit) {
+    if (!PostThreads.has(post.id)) return
+    val state = remember(post.id) { PostThreads.stateFor(post.id) }
+    if (state.disabled) return
+    val c = MaterialTheme.colorScheme
+    val top = state.comments.take(3)
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        top.forEach { comment -> key(comment.id) { CommentRow(comment, state) } }
+        val more = state.comments.size > 3 || state.hasMore
+        if (state.loading && top.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(10.dp), Alignment.Center) {
+                CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(20.dp))
+            }
+        } else if (more || Account.signedIn) {
+            Text(
+                stringResource(if (more) R.string.posts_comments_more else R.string.posts_comments_add),
+                color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.pressable(pressedScale = 0.97f, onClick = onMore).padding(vertical = 10.dp),
+            )
+        }
+    }
+}
+
 /** What a comment notification opens: the video's comments on their own, with the comment it is about. */
 class CommentTarget(val videoId: String, val title: String, val thumbnail: String?, val commentId: String?)
 
@@ -1343,8 +1372,9 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
             ),
         )
     }
+    val isPost = PostThreads.isPost(target.videoId)
     LaunchedEffect(target.videoId) {
-        runCatching { YouTube.details(target.videoId, wait = false) }.onSuccess { video = it.item }
+        if (!isPost) runCatching { YouTube.details(target.videoId, wait = false) }.onSuccess { video = it.item }
     }
     BackHandler(onBack = onClose)
     // Finds the comment's thread: reads pages until it turns up (twenty at most), puts it first, opens its replies
@@ -1380,13 +1410,13 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
         Row(
             Modifier
                 .fillMaxWidth()
-                .pressable(pressedScale = 0.98f) { onOpenVideo(video) }
+                .then(if (isPost) Modifier else Modifier.pressable(pressedScale = 0.98f) { onOpenVideo(video) })
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
                 Thumbnail(video.thumbnail, Modifier.fillMaxSize(), radius = 0)
-                Box(Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                if (!isPost) Box(Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }

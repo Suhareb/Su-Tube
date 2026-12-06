@@ -245,9 +245,19 @@ object ShortsSetting {
     var enabled by mutableStateOf(true)
         private set
 
+    /** The Shorts tab as a grid to look through first, a tap opening the usual player (on by default). */
+    var grid by mutableStateOf(true)
+        private set
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
         enabled = prefs?.getBoolean(KEY, true) != false
+        grid = prefs?.getBoolean("shorts_grid", true) != false
+    }
+
+    fun setGrid(on: Boolean) {
+        grid = on
+        prefs?.edit()?.putBoolean("shorts_grid", on)?.apply()
     }
 
     fun set(context: Context, on: Boolean) {
