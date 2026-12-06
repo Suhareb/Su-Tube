@@ -255,7 +255,7 @@ object ShortsSetting {
         grid = prefs?.getBoolean("shorts_grid", true) != false
     }
 
-    fun setGrid(on: Boolean) {
+    fun chooseGrid(on: Boolean) {
         grid = on
         prefs?.edit()?.putBoolean("shorts_grid", on)?.apply()
     }

@@ -1654,7 +1654,7 @@ private fun ShortsPage() {
             "shortsGrid", shape, stringResource(R.string.shorts_grid_title),
             stringResource(if (ShortsSetting.grid) R.string.shorts_grid_on_line else R.string.shorts_grid_off_line),
             ShortsSetting.grid, icon = Icons.Rounded.SlowMotionVideo, enabled = ShortsSetting.enabled,
-        ) { ShortsSetting.setGrid(it) }
+        ) { ShortsSetting.chooseGrid(it) }
     }
 }
 
