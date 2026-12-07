@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -127,13 +129,20 @@ class ShortsGridState(private val scope: CoroutineScope) {
 @Composable
 private fun ShortGridTile(short: VideoItem, title: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.pressable(pressedScale = 0.97f, onClick = onClick)) {
+    Box(modifier.pressable(pressedScale = 0.97f, onClick = onClick).lookMask()) {
         Thumbnail(short.thumbnail, Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)), radius = 16)
-        if (title.isNotBlank()) Text(
-            title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-        )
-        if (short.views > 0) Text(viewsLine(short.views), color = c.onSurfaceVariant, fontSize = 11.5.sp, modifier = Modifier.padding(start = 2.dp, top = 1.dp))
+        // The title sits on the thumbnail, at its foot, over a soft dark fade so it reads on any picture.
+        if (title.isNotBlank() || short.views > 0) Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+                .padding(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 10.dp),
+        ) {
+            if (title.isNotBlank()) Text(
+                title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (short.views > 0) Text(viewsLine(short.views), color = Color.White.copy(alpha = 0.8f), fontSize = 11.5.sp, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 

@@ -476,7 +476,8 @@ class CaptionsState(private val scope: CoroutineScope, private val positionMs: (
                     cues2 = source
                 } else {
                     val from = CaptionTranslator.code(c.track.base) ?: throw IOException("can't translate ${c.track.base}")
-                    CaptionTranslator.prepare(from, target)
+                    // Never downloads a model on its own: the second language only translates once the model is already here.
+                    if (!CaptionTranslator.ready(from, target)) return@launch
                     translate(source, from, target) { cues2 = it }
                 }
             } catch (e: CancellationException) {

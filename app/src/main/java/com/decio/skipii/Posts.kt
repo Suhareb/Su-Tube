@@ -24,7 +24,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +80,11 @@ data class PostItem(
     val image: String?,
     val video: VideoItem?,
     val poll: List<String>,
+    val liked: Boolean = false,
+    val likeEndpoint: String? = null,
+    val unlikeEndpoint: String? = null,
+    val pollChoices: List<PollChoice> = emptyList(),
+    val pollVotes: String? = null,
 )
 
 /** Whether the post mentions [q] (in its words or its channel's name). */
@@ -227,6 +235,18 @@ internal fun parsePost(obj: JSONObject, channelId: String, channelName: String, 
     val choices = attachment?.optJSONObject("pollRenderer")?.optJSONArray("choices")
     val poll = if (choices == null) emptyList() else (0 until choices.length()).mapNotNull { choices.optJSONObject(it)?.text("text") }
     val published = obj.text("publishedTimeText")
+    val pollChoices = if (choices == null) emptyList() else (0 until choices.length()).mapNotNull { n ->
+        val ch = choices.optJSONObject(n) ?: return@mapNotNull null
+        PollChoice(
+            text = ch.text("text") ?: return@mapNotNull null,
+            endpoint = ch.optJSONObject("selectServiceEndpoint")?.toString(),
+            selected = ch.optBoolean("selected"),
+            percentIfSelected = ch.text("votePercentageIfSelected"),
+            percentIfNot = ch.text("votePercentageIfNotSelected"),
+        )
+    }
+    var toggle: JSONObject? = null
+    obj.optJSONObject("actionButtons")?.walk { key, o -> if (toggle == null && key == "toggleButtonRenderer") toggle = o }
     // The post's page (reply button), where its comments are: PostThreads.kt.
     var pageParams: String? = null
     obj.optJSONObject("actionButtons")?.walk { key, o ->
@@ -252,6 +272,11 @@ internal fun parsePost(obj: JSONObject, channelId: String, channelName: String, 
         image = single ?: multi,
         video = attachment?.let { InnerTube.parseFeed(it).videos.firstOrNull() },
         poll = poll,
+        liked = toggle?.optBoolean("isToggled") == true,
+        likeEndpoint = toggle?.optJSONObject("defaultServiceEndpoint")?.toString(),
+        unlikeEndpoint = toggle?.optJSONObject("toggledServiceEndpoint")?.toString(),
+        pollChoices = pollChoices,
+        pollVotes = attachment?.optJSONObject("pollRenderer")?.text("totalVotes"),
     )
 }
 
@@ -400,7 +425,32 @@ internal fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: ()
             Spacer(Modifier.height(6.dp))
             VideoRow(video, onClick = { onOpen(video) }, queueSwipe = false)
         }
-        if (post.poll.isNotEmpty()) {
+        if (post.pollChoices.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            val mine = PostActions.voted[post.id] ?: post.pollChoices.indexOfFirst { it.selected }.takeIf { it >= 0 }
+            post.pollChoices.forEachIndexed { n, choice ->
+                val chosen = mine == n
+                val fill = if (chosen) c.primaryContainer else c.surfaceContainerHighest
+                val percent = if (mine == null) null else (if (chosen) choice.percentIfSelected else choice.percentIfNot)
+                val fraction = percent?.filter { it.isDigit() || it == '.' }?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f) ?: 0f
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(CircleShape).background(c.surfaceContainerHigh)
+                        .drawBehind {
+                            if (fraction > 0f) drawRect(fill, size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height))
+                        }
+                        .pressable(pressedScale = 0.98f) { PostActions.vote(post, n) },
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            choice.text, Modifier.weight(1f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (chosen) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        )
+                        if (percent != null) Text(percent, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+            post.pollVotes?.takeIf { it.isNotBlank() }?.let { Text(it, color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+        } else if (post.poll.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             post.poll.forEach { choice ->
                 Text(
@@ -411,13 +461,29 @@ internal fun PostCard(post: PostItem, onOpen: (VideoItem) -> Unit, onChannel: ()
             }
         }
         val openComments = LocalCommentsOpener.current
-        val counts = listOfNotNull(
-            post.likes?.takeIf { it.isNotBlank() }?.let { "$it likes" },
-            post.comments?.takeIf { it.isNotBlank() }?.let { "$it comments" },
-        )
-        if (counts.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(counts.joinToString(" · "), color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        val liked = PostActions.isLiked(post)
+        val shownLikes = post.likes?.takeIf { it.isNotBlank() && it != "0" }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.clip(CircleShape).background(if (liked) c.primary else c.surfaceContainerHigh)
+                    .pressable { PostActions.toggleLike(post) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (liked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (liked) "Unlike" else "Like",
+                    tint = if (liked) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(shownLikes ?: "Like", color = if (liked) c.onPrimary else c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            post.comments?.takeIf { it.isNotBlank() }?.let {
+                Text("$it comments", color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        PostActions.message?.let { m ->
+            Text(m, color = c.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            LaunchedEffect(m) { kotlinx.coroutines.delay(2500); if (PostActions.message == m) PostActions.message = null }
         }
         // The top three comments, then the whole thread in its own window.
         PostCommentsPreview(post) {

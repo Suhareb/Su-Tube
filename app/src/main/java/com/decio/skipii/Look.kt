@@ -3,8 +3,7 @@ package com.decio.skipii
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,7 +16,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +55,10 @@ import kotlin.math.sin
  * value of every field is "off / as before".
  */
 data class LookConfig(
+    /** Customize is on: it replaces Appearance's theme colours (light/dark stays Appearance's). Off: Appearance as before. */
+    val enabled: Boolean = false,
+    /** The palette's start colour (null: the phone's wallpaper colours, or the default theme where there are none). */
+    val seed: String? = null,
     /** "standard", "vibrant", "muted" or "tonal" (surfaces tinted by the primary). */
     val variant: String = "standard",
     val primary: String? = null,
@@ -56,6 +68,12 @@ data class LookConfig(
     val accent: String? = null,
     val surface: String? = null,
     val background: String? = null,
+    /** Text colour (all text without a colour of its own). */
+    val text: String? = null,
+    /** Comments panel, video page, tab bar and video cards take the picture / gradient through; see [panelOpacity]. */
+    val panels: Boolean = true,
+    /** How solid those panels are: 0 fully see-through, 1 the plain colour. */
+    val panelOpacity: Float = 0.8f,
 
     val gradientOn: Boolean = false,
     /** "linear", "radial" or "sweep". */
@@ -72,6 +90,15 @@ data class LookConfig(
     val glitter: Boolean = false,
     val glow: Boolean = false,
     val flow: Boolean = false,
+    val rain: Boolean = false,
+    val snow: Boolean = false,
+    val petals: Boolean = false,
+    /** Draw the effects over the app rather than behind it. */
+    val effectsOver: Boolean = false,
+    /** With [effectsOver]: keep them off video thumbnails and the video itself. */
+    val avoidMedia: Boolean = true,
+    /** Also show them in Settings. */
+    val effectsInSettings: Boolean = false,
     val speed: Float = 1f,
     val density: Float = 0.5f,
     val intensity: Float = 0.6f,
@@ -99,6 +126,12 @@ data class LookConfig(
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("variant", variant)
+        put("enabled", enabled)
+        put("seed", seed ?: "")
+        text?.let { put("text", it) }
+        put("panels", panels); put("panelOpacity", panelOpacity.toDouble())
+        put("rain", rain); put("snow", snow); put("petals", petals)
+        put("effectsOver", effectsOver); put("avoidMedia", avoidMedia); put("effectsInSettings", effectsInSettings)
         primary?.let { put("primary", it) }
         secondary?.let { put("secondary", it) }
         tertiary?.let { put("tertiary", it) }
@@ -136,7 +169,13 @@ data class LookConfig(
                 (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> LookColors.parse(s) != null }?.let(LookColors::normal) }
             }.orEmpty().let { if (it.size >= 2) it.take(5) else d.gradientColors }
             val sections = j.optJSONArray("imageSections")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: d.imageSections
+            val on = if (j.has("enabled")) j.optBoolean("enabled") else (j.optBoolean("gradientOn") || j.optBoolean("effectsOn") || j.optBoolean("imageOn"))
             return LookConfig(
+                enabled = on, seed = str("seed"), text = str("text"),
+                panels = j.optBoolean("panels", true), panelOpacity = f("panelOpacity", d.panelOpacity, 0f, 1f),
+                rain = j.optBoolean("rain"), snow = j.optBoolean("snow"), petals = j.optBoolean("petals"),
+                effectsOver = j.optBoolean("effectsOver"), avoidMedia = j.optBoolean("avoidMedia", true),
+                effectsInSettings = j.optBoolean("effectsInSettings"),
                 variant = j.optString("variant", d.variant).takeIf { it in setOf("standard", "vibrant", "muted", "tonal") } ?: d.variant,
                 primary = str("primary"), secondary = str("secondary"), tertiary = str("tertiary"),
                 accent = str("accent"), surface = str("surface"), background = str("background"),
@@ -232,15 +271,44 @@ object Look {
         private set
 
     /** True while any layer paints over the page (headers turn translucent so it shows through). */
-    val active: Boolean get() = cfg.gradientOn || (cfg.imageOn && image != null)
+    val active: Boolean get() = cfg.enabled && (cfg.gradientOn || (cfg.imageOn && image != null))
 
-    /** The seed the app's palette comes from: the picture's, when asked and there is one; else the chosen theme's. */
-    val effectiveSeed: String? get() = if (cfg.imageColors && cfg.imageOn) imageSeed ?: ThemeSettings.seed else ThemeSettings.seed
+    /** The panels (comments, video page, tab bar, cards) let the layers through. */
+    val panelsOn: Boolean get() = active && cfg.panels
+
+    /**
+     * The seed the app's palette comes from. Customize off: Appearance's theme. On: Customize's own palette (or the
+     * picture's, when asked), so Appearance's theme choice no longer shows; only its light/dark does.
+     */
+    val effectiveSeed: String?
+        get() = when {
+            !cfg.enabled -> ThemeSettings.seed
+            cfg.imageColors && cfg.imageOn -> imageSeed ?: cfg.seed
+            else -> cfg.seed
+        }
+
+    /** One clock for every animated layer, ticking only while something animates. */
+    val clock = mutableLongStateOf(0L)
+
+    /** Plain (non-state) values the draw code reads each frame. */
+    @Volatile var windowSize: androidx.compose.ui.geometry.Size = androidx.compose.ui.geometry.Size.Zero
+    @Volatile var section: String = "home"
+    @Volatile var fxPrimary: Color = Color(0xFF6C2BD9)
+    @Volatile var fxSecondary: Color = Color(0xFF9575CD)
+    @Volatile var fxTertiary: Color = Color(0xFFD6005C)
+
+    /** Video thumbnails and the video itself, where the effects keep clear (window coordinates). */
+    val media = java.util.concurrent.ConcurrentHashMap<Any, androidx.compose.ui.geometry.Rect>()
+
+    fun anyEffect(k: LookConfig = cfg) = k.enabled && k.effectsOn && (k.particles || k.stars || k.glitter || k.glow || k.flow || k.rain || k.snow || k.petals)
 
     fun init(context: Context) {
         val p = context.getSharedPreferences("look", Context.MODE_PRIVATE).also { prefs = it }
         filesDir = context.filesDir
-        cfg = runCatching { LookConfig.fromJson(JSONObject(p.getString("cfg", "{}") ?: "{}")) }.getOrDefault(LookConfig())
+        val stored = runCatching { JSONObject(p.getString("cfg", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        cfg = runCatching { LookConfig.fromJson(stored) }.getOrDefault(LookConfig())
+        // From before Customize had its own palette: it carries on with the theme that was showing.
+        if (!stored.has("seed") && cfg.enabled) cfg = cfg.copy(seed = ThemeSettings.seed)
         saved.clear()
         runCatching {
             val a = JSONArray(p.getString("themes", "[]"))
@@ -336,7 +404,7 @@ object Look {
     // ── Saved themes ──
 
     fun saveCurrent(name: String) {
-        val entry = SavedLook(name.trim().take(40).ifBlank { "My theme" }, ThemeSettings.seed, cfg)
+        val entry = SavedLook(name.trim().take(40).ifBlank { "My theme" }, cfg.seed, cfg)
         val at = saved.indexOfFirst { it.name.equals(entry.name, ignoreCase = true) }
         if (at >= 0) saved[at] = entry else saved.add(entry)
         persistThemes()
@@ -348,12 +416,11 @@ object Look {
     }
 
     fun apply(theme: SavedLook) {
-        ThemeSettings.choose(theme.seed)
-        update { theme.look.copy(imageOn = theme.look.imageOn && hasImage, imageColors = theme.look.imageColors && hasImage) }
+        update { theme.look.copy(enabled = true, seed = theme.seed, imageOn = theme.look.imageOn && hasImage, imageColors = theme.look.imageColors && hasImage) }
     }
 
     /** The theme as text, for sharing (the picture itself is not part of it). */
-    fun export(): String = SavedLook("Skipii theme", ThemeSettings.seed, cfg).toJson().toString()
+    fun export(): String = SavedLook("Skipii theme", cfg.seed, cfg).toJson().toString()
 
     fun import(text: String): Boolean {
         val theme = runCatching { SavedLook.fromJson(JSONObject(text.trim())) }.getOrNull() ?: return false
@@ -361,11 +428,8 @@ object Look {
         return true
     }
 
-    /** Back to the app's original look: the default palette, system light/dark, no overlays, no picture. */
+    /** Customize back to nothing (and off): the app shows Appearance's theme again. */
     fun restoreOriginal() {
-        ThemeSettings.choose(if (ThemeSettings.wallpaperAvailable) null else SEED_CREAM_ROSE)
-        ThemeSettings.chooseMode("system")
-        ThemeSettings.chooseAmoled(false)
         removeImage()
         update { LookConfig() }
     }
@@ -381,6 +445,7 @@ object Look {
     /** [cs] with the person's variant and colour overrides on top; contrast is kept readable throughout. */
     fun applyColors(cs: ColorScheme, dark: Boolean): ColorScheme {
         val k = cfg
+        if (!k.enabled) return cs
         var s = cs
         val sat = when (k.variant) { "vibrant" -> 1.35f; "muted" -> 0.55f; else -> 1f }
         if (sat != 1f) {
@@ -445,6 +510,9 @@ object Look {
         LookColors.parse(k.accent)?.let { a ->
             s = s.copy(primaryContainer = a, onPrimaryContainer = LookColors.onColorFor(a))
         }
+        LookColors.parse(k.text)?.let { t ->
+            s = s.copy(onSurface = t, onBackground = t, onSurfaceVariant = lerp(t, s.surface, 0.25f))
+        }
         return s
     }
 
@@ -471,6 +539,18 @@ object Look {
             variant = "muted", gradientOn = true, gradientColors = listOf("#1B4332", "#52B788"), gradientAngle = 120,
             gradientIntensity = 0.35f, effectsOn = true, particles = true, glow = true, density = 0.3f, speed = 0.6f, effectOpacity = 0.45f,
         )),
+        SavedLook("Winter snow", "#5C6BC0", LookConfig(
+            variant = "muted", gradientOn = true, gradientColors = listOf("#1A237E", "#5C6BC0"), gradientAngle = 180,
+            gradientIntensity = 0.4f, effectsOn = true, snow = true, density = 0.6f, speed = 0.8f, effectOpacity = 0.8f,
+        )),
+        SavedLook("Cherry petals", "#EC407A", LookConfig(
+            gradientOn = true, gradientColors = listOf("#FCE4EC", "#F8BBD0"), gradientAngle = 160,
+            gradientIntensity = 0.35f, effectsOn = true, petals = true, density = 0.5f, effectOpacity = 0.9f,
+        )),
+        SavedLook("Rainy night", "#37474F", LookConfig(
+            variant = "muted", gradientOn = true, gradientColors = listOf("#0F2027", "#2C5364"), gradientAngle = 180,
+            gradientReplace = true, effectsOn = true, rain = true, density = 0.6f, effectOpacity = 0.6f,
+        )),
         SavedLook("Plain tonal", null, LookConfig(variant = "tonal")),
     )
 
@@ -491,20 +571,60 @@ object Look {
     )
 }
 
-/** Fills with [color], then paints the person's gradient and picture over it, for the part of the app named by [section]. */
-fun Modifier.pageBackground(color: Color, section: String = "other"): Modifier = drawBehind {
+/** [color] made as see-through as the panels are set to be (unchanged when the panels aren't themed). */
+fun Color.panel(): Color = if (Look.panelsOn) copy(alpha = alpha * Look.cfg.panelOpacity) else this
+
+/**
+ * Fills with [color], then paints the person's gradient and picture over it for the part of the app named by
+ * [section]. [backdrop] false leaves the page alone (Settings keeps its own colour); [effects] draws the animated layer
+ * on it (behind the content) when the effects are set to sit behind.
+ */
+fun Modifier.pageBackground(color: Color, section: String = "other", backdrop: Boolean = true, effects: Boolean = false): Modifier = drawBehind {
     drawRect(color)
-    if (Look.active) drawLook(section, Look.cfg, Look.image)
+    if (backdrop && Look.active) drawLook(section, Look.cfg, Look.image, size)
+    if (effects && Look.anyEffect()) drawEffects(Look.cfg, null)
 }
 
-fun DrawScope.drawLook(section: String, cfg: LookConfig, image: ImageBitmap?) {
+/**
+ * A panel (the comments, the video page): its own colour over the picture / gradient, drawn in the window's place so
+ * the picture runs through every panel as one. The colour's see-through amount is the panels' opacity setting.
+ */
+fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = composed {
+    if (!Look.panelsOn) {
+        this.background(color)
+    } else {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        this.onGloballyPositioned { origin = it.positionInWindow() }.drawBehind {
+            drawRect(color.copy(alpha = 1f))
+            val win = Look.windowSize
+            if (win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                translate(-origin.x, -origin.y) { drawLook(section ?: Look.section, Look.cfg, Look.image, win) }
+            }
+            drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
+        }
+    }
+}
+
+/** Registers this thumbnail / video as a place the effects keep out of (when they're drawn over the app and told to). */
+fun Modifier.lookMask(): Modifier = composed {
+    val k = Look.cfg
+    if (!(k.enabled && k.effectsOn && k.effectsOver && k.avoidMedia)) {
+        this
+    } else {
+        val key = remember { Any() }
+        DisposableEffect(key) { onDispose { Look.media.remove(key) } }
+        this.onGloballyPositioned { if (it.isAttached) Look.media[key] = it.boundsInWindow() }
+    }
+}
+
+fun DrawScope.drawLook(section: String, cfg: LookConfig, image: ImageBitmap?, area: androidx.compose.ui.geometry.Size = size) {
     if (cfg.gradientOn) {
-        val brush = gradientBrush(cfg, size)
-        drawRect(brush, alpha = if (cfg.gradientReplace) 1f else cfg.gradientIntensity.coerceIn(0f, 1f))
+        val brush = gradientBrush(cfg, area)
+        drawRect(brush, size = area, alpha = if (cfg.gradientReplace) 1f else cfg.gradientIntensity.coerceIn(0f, 1f))
     }
     if (cfg.imageOn && image != null && section in cfg.imageSections) {
-        val w = size.width
-        val h = size.height
+        val w = area.width
+        val h = area.height
         val scale = max(w / image.width, h / image.height) * cfg.imageZoom
         val dw = image.width * scale
         val dh = image.height * scale
@@ -518,9 +638,9 @@ fun DrawScope.drawLook(section: String, cfg: LookConfig, image: ImageBitmap?) {
                 alpha = cfg.imageOpacity,
             )
         }
-        LookColors.parse(cfg.imageTint)?.let { drawRect(it, alpha = cfg.imageTintAmount) }
+        LookColors.parse(cfg.imageTint)?.let { drawRect(it, size = area, alpha = cfg.imageTintAmount) }
         val dim = if (cfg.readable) max(cfg.imageDim, 0.2f) else cfg.imageDim
-        if (dim > 0f) drawRect(Color.Black, alpha = dim)
+        if (dim > 0f) drawRect(Color.Black, size = area, alpha = dim)
     }
 }
 
@@ -546,104 +666,159 @@ private fun hash(i: Int, k: Int): Float = frac(sin(i * 12.9898f + k * 78.233f) *
 
 private class Speck(val x: Float, val y: Float, val size: Float, val speed: Float, val phase: Float)
 
+private val speckCache = HashMap<String, List<Speck>>()
+
+private fun specks(kind: Int, count: Int): List<Speck> = synchronized(speckCache) {
+    speckCache.getOrPut("$kind:$count") {
+        val r = java.util.Random(kind * 101L + 7)
+        List(count) { Speck(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat(), 0.4f + r.nextFloat(), r.nextFloat() * 6.28f) }
+    }
+}
+
 /**
- * The animated layer: particles, stars, glitter, glow and a moving gradient, any combination. One
- * frame loop drives a single Canvas, redrawn without recomposing; paused when animations are off
- * on the phone, 30 fps and lighter in performance mode.
+ * The animated layer, drawn straight into [this] from the shared clock (no recomposition per frame): particles, stars,
+ * glitter, glow, a moving gradient, rain, snow and falling petals, in any combination. With [keepOut] (the effects are over the
+ * app) the video thumbnails and the video are cut out, so whatever falls into one is gone and nothing appears on one.
  */
-@Composable
-fun LookEffects(modifier: Modifier = Modifier.fillMaxSize(), cfg: LookConfig = Look.cfg) {
-    if (!cfg.effectsOn) return
+fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.ui.geometry.Rect>?) {
+    if (!Look.anyEffect(cfg)) return
     val perf = cfg.performance
-    val particles = cfg.particles
-    val stars = cfg.stars
-    val glitter = cfg.glitter
-    val glow = cfg.glow && !perf
-    val flow = cfg.flow && !perf
-    if (!(particles || stars || glitter || glow || flow)) return
+    val density = (cfg.density * if (perf) 0.4f else 1f).coerceIn(0f, 1f)
+    val t = Look.clock.longValue / 1_000_000_000f * cfg.speed
+    val w = size.width
+    val h = size.height
+    val px = this.density
+    val opacity = cfg.effectOpacity
+    val strength = 0.5f + cfg.intensity
+    val primary = Look.fxPrimary
+    val tertiary = Look.fxTertiary
+    val secondary = Look.fxSecondary
+    val soft = lerp(primary, Color.White, 0.55f)
+    val canvas = drawContext.canvas
+    val cut = !keepOut.isNullOrEmpty()
+    if (cut) {
+        canvas.save()
+        keepOut!!.forEach { r -> canvas.clipRect(r.left, r.top, r.right, r.bottom, androidx.compose.ui.graphics.ClipOp.Difference) }
+    }
+    if (cfg.flow && !perf) {
+        val colors = if (cfg.gradientOn) cfg.gradientColors.mapNotNull(LookColors::parse) else listOf(primary, tertiary, secondary)
+        val a = t * 0.15f
+        val dx = cos(a); val dy = sin(a)
+        val half = (abs(dx) * w + abs(dy) * h) / 2f
+        if (colors.size >= 2) {
+            drawRect(
+                Brush.linearGradient(colors, start = Offset(w / 2 - dx * half, h / 2 - dy * half), end = Offset(w / 2 + dx * half, h / 2 + dy * half)),
+                alpha = 0.28f * opacity * strength,
+            )
+        }
+    }
+    if (cfg.glow && !perf) {
+        for (i in 0 until 3) {
+            val cx = w * (0.5f + 0.38f * sin(t * (0.11f + 0.04f * i) + i * 2.1f))
+            val cy = h * (0.5f + 0.38f * cos(t * (0.09f + 0.05f * i) + i * 1.3f))
+            val r = max(w, h) * (0.45f + 0.1f * i) * strength.coerceAtMost(1.3f)
+            val col = if (i == 1) tertiary else primary
+            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.35f * opacity), Color.Transparent), center = Offset(cx, cy), radius = r), radius = r, center = Offset(cx, cy))
+        }
+    }
+    if (cfg.particles) {
+        for (p in specks(1, (6 + 44 * density).toInt())) {
+            val y = 1f - frac(p.y + t * 0.02f * p.speed)
+            val x = p.x + sin(t * 0.4f * p.speed + p.phase) * 0.03f
+            val twinkle = 0.45f + 0.55f * sin(t * 0.8f + p.phase)
+            drawCircle(soft.copy(alpha = (opacity * 0.55f * twinkle).coerceIn(0f, 1f)), radius = p.size * 2.6f * px * strength, center = Offset(x * w, y * h))
+        }
+    }
+    if (cfg.stars) {
+        for (s in specks(2, (14 + 70 * density).toInt())) {
+            val a = (0.25f + 0.75f * abs(sin(t * 0.7f * (0.4f + s.speed) + s.phase))) * opacity
+            val c = Color.White.copy(alpha = a.coerceIn(0f, 1f))
+            val r = (0.5f + s.size * 0.8f) * px * strength
+            val at = Offset(s.x * w, s.y * h)
+            drawCircle(c, radius = r, center = at)
+            if (s.size > 1.1f) {
+                drawLine(c.copy(alpha = c.alpha * 0.6f), Offset(at.x - r * 3f, at.y), Offset(at.x + r * 3f, at.y), strokeWidth = px * 0.8f)
+                drawLine(c.copy(alpha = c.alpha * 0.6f), Offset(at.x, at.y - r * 3f), Offset(at.x, at.y + r * 3f), strokeWidth = px * 0.8f)
+            }
+        }
+    }
+    if (cfg.glitter) {
+        val count = (6 + 30 * density).toInt()
+        for (i in 0 until count) {
+            val rate = 0.35f + hash(i, 1) * 0.5f
+            val clock = t * rate + hash(i, 2) * 10f
+            val cycle = floor(clock).toInt()
+            val f = frac(clock)
+            if (f > 0.22f) continue
+            val env = sin(PI.toFloat() * f / 0.22f)
+            val at = Offset(hash(i, cycle * 3 + 5) * w, hash(i, cycle * 3 + 6) * h)
+            // Never spawns on a thumbnail or the video.
+            if (cut && keepOut!!.any { it.contains(at) }) continue
+            val c = Color.White.copy(alpha = (env * opacity).coerceIn(0f, 1f))
+            val r = (2f + hash(i, 9) * 3f) * px * strength
+            drawLine(c, Offset(at.x - r * 1.6f, at.y), Offset(at.x + r * 1.6f, at.y), strokeWidth = px * 1.1f)
+            drawLine(c, Offset(at.x, at.y - r * 1.6f), Offset(at.x, at.y + r * 1.6f), strokeWidth = px * 1.1f)
+            drawCircle(soft.copy(alpha = c.alpha), radius = r * 0.45f, center = at)
+        }
+    }
+    if (cfg.rain) {
+        val drop = lerp(primary, Color.White, 0.7f).copy(alpha = (opacity * 0.55f).coerceIn(0f, 1f))
+        for (d in specks(3, (14 + 110 * density).toInt())) {
+            val len = (12f + d.size * 14f) * px * strength
+            val y = frac(d.y + t * 0.55f * (0.6f + d.speed)) * (h + len) - len
+            val x = d.x * w - y * 0.12f
+            drawLine(drop, Offset(x, y), Offset(x - len * 0.12f, y + len), strokeWidth = px * (0.8f + d.size * 0.5f))
+        }
+    }
+    if (cfg.snow) {
+        val flake = Color.White.copy(alpha = (opacity * 0.9f).coerceIn(0f, 1f))
+        for (f in specks(4, (12 + 80 * density).toInt())) {
+            val y = frac(f.y + t * 0.05f * (0.5f + f.speed)) * (h + 12 * px) - 6 * px
+            val x = f.x * w + sin(t * 0.6f * f.speed + f.phase) * 16f * px
+            drawCircle(flake, radius = (1.2f + f.size * 1.6f) * px * strength, center = Offset(x, y))
+        }
+    }
+    if (cfg.petals) {
+        val pink = Color(0xFFFFB7C5).copy(alpha = (opacity * 0.9f).coerceIn(0f, 1f))
+        val pale = Color(0xFFFFDCE5).copy(alpha = (opacity * 0.9f).coerceIn(0f, 1f))
+        for ((n, f) in specks(5, (6 + 28 * density).toInt()).withIndex()) {
+            val y = frac(f.y + t * 0.06f * (0.5f + f.speed)) * (h + 40 * px) - 20 * px
+            val x = f.x * w + sin(t * 0.5f * f.speed + f.phase) * 36f * px + y * 0.06f
+            val sizeP = (5f + f.size * 4f) * px * strength
+            rotate(degrees = t * 70f * f.speed + f.phase * 57f, pivot = Offset(x, y)) {
+                drawOval(if (n % 2 == 0) pink else pale, topLeft = Offset(x - sizeP, y - sizeP * 0.55f), size = androidx.compose.ui.geometry.Size(sizeP * 2f, sizeP * 1.1f))
+            }
+        }
+    }
+    if (cut) canvas.restore()
+}
+
+/** The effects drawn over everything (when set to), above the content; media cut out when asked. */
+fun Modifier.effectsOverlay(enabled: Boolean): Modifier = drawWithContent {
+    drawContent()
+    val k = Look.cfg
+    if (enabled && k.effectsOver && Look.anyEffect(k)) drawEffects(k, if (k.avoidMedia) Look.media.values else null)
+}
+
+/** Keeps the shared clock ticking while something animates: nothing runs when no effect is on, animations are off, or the app is hidden. */
+@Composable
+fun LookClockDriver() {
+    val k = Look.cfg
     val still = rememberReducedMotion()
-    val time = remember { mutableLongStateOf(0L) }
-    if (!still) {
-        LaunchedEffect(perf) {
-            var last = 0L
-            while (true) {
-                withFrameNanos { now ->
-                    if (!perf || now - last >= 33_000_000L) { last = now; time.longValue = now }
-                }
+    val running = Look.anyEffect(k) && !still
+    LaunchedEffect(running, k.performance) {
+        if (!running) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (!k.performance || now - last >= 33_000_000L) { last = now; Look.clock.longValue = now }
             }
         }
     }
     val scheme = MaterialTheme.colorScheme
-    val density = (cfg.density * if (perf) 0.4f else 1f).coerceIn(0f, 1f)
-    val particleList = remember(density) { val r = java.util.Random(11); List((6 + 44 * density).toInt()) { Speck(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat(), 0.3f + r.nextFloat(), r.nextFloat() * 6.28f) } }
-    val starList = remember(density) { val r = java.util.Random(23); List((14 + 70 * density).toInt()) { Speck(r.nextFloat(), r.nextFloat(), 0.5f + r.nextFloat() * 1.2f, 0.4f + r.nextFloat() * 1.4f, r.nextFloat() * 6.28f) } }
-    val glitterCount = (6 + 30 * density).toInt()
-    val opacity = cfg.effectOpacity
-    val strength = 0.5f + cfg.intensity
-    val tint = scheme.primary
-    val soft = lerp(scheme.primary, Color.White, 0.55f)
-    Canvas(modifier) {
-        val t = time.longValue / 1_000_000_000f * cfg.speed
-        val w = size.width
-        val h = size.height
-        val px = this.density
-        if (flow) {
-            val colors = if (cfg.gradientOn) cfg.gradientColors.mapNotNull(LookColors::parse) else listOf(scheme.primary, scheme.tertiary, scheme.secondary)
-            val a = t * 0.15f
-            val dx = cos(a); val dy = sin(a)
-            val half = (abs(dx) * w + abs(dy) * h) / 2f
-            if (colors.size >= 2) {
-                drawRect(
-                    Brush.linearGradient(colors, start = Offset(w / 2 - dx * half, h / 2 - dy * half), end = Offset(w / 2 + dx * half, h / 2 + dy * half)),
-                    alpha = 0.28f * opacity * strength,
-                )
-            }
-        }
-        if (glow) {
-            for (i in 0 until 3) {
-                val cx = w * (0.5f + 0.38f * sin(t * (0.11f + 0.04f * i) + i * 2.1f))
-                val cy = h * (0.5f + 0.38f * cos(t * (0.09f + 0.05f * i) + i * 1.3f))
-                val r = max(w, h) * (0.45f + 0.1f * i) * strength.coerceAtMost(1.3f)
-                val col = if (i == 1) scheme.tertiary else tint
-                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.35f * opacity), Color.Transparent), center = Offset(cx, cy), radius = r), radius = r, center = Offset(cx, cy))
-            }
-        }
-        if (particles) {
-            for (p in particleList) {
-                val y = 1f - frac(p.y + t * 0.02f * p.speed)
-                val x = p.x + sin(t * 0.4f * p.speed + p.phase) * 0.03f
-                val twinkle = 0.45f + 0.55f * sin(t * 0.8f + p.phase)
-                drawCircle(soft.copy(alpha = (opacity * 0.55f * twinkle).coerceIn(0f, 1f)), radius = p.size * 2.6f * px * strength, center = Offset(x * w, y * h))
-            }
-        }
-        if (stars) {
-            for (s in starList) {
-                val a = (0.25f + 0.75f * abs(sin(t * 0.7f * s.speed + s.phase))) * opacity
-                val c = Color.White.copy(alpha = a.coerceIn(0f, 1f))
-                val r = s.size * px * strength
-                val at = Offset(s.x * w, s.y * h)
-                drawCircle(c, radius = r, center = at)
-                if (s.size > 1.1f) {
-                    drawLine(c.copy(alpha = c.alpha * 0.6f), Offset(at.x - r * 3f, at.y), Offset(at.x + r * 3f, at.y), strokeWidth = px * 0.8f)
-                    drawLine(c.copy(alpha = c.alpha * 0.6f), Offset(at.x, at.y - r * 3f), Offset(at.x, at.y + r * 3f), strokeWidth = px * 0.8f)
-                }
-            }
-        }
-        if (glitter) {
-            for (i in 0 until glitterCount) {
-                val rate = 0.35f + hash(i, 1) * 0.5f
-                val clock = t * rate + hash(i, 2) * 10f
-                val cycle = floor(clock).toInt()
-                val f = frac(clock)
-                if (f > 0.22f) continue
-                val env = sin(PI.toFloat() * f / 0.22f)
-                val at = Offset(hash(i, cycle * 3 + 5) * w, hash(i, cycle * 3 + 6) * h)
-                val c = Color.White.copy(alpha = (env * opacity).coerceIn(0f, 1f))
-                val r = (2f + hash(i, 9) * 3f) * px * strength
-                drawLine(c, Offset(at.x - r * 1.6f, at.y), Offset(at.x + r * 1.6f, at.y), strokeWidth = px * 1.1f)
-                drawLine(c, Offset(at.x, at.y - r * 1.6f), Offset(at.x, at.y + r * 1.6f), strokeWidth = px * 1.1f)
-                drawCircle(soft.copy(alpha = c.alpha), radius = r * 0.45f, center = at)
-            }
-        }
+    SideEffect {
+        Look.fxPrimary = scheme.primary
+        Look.fxSecondary = scheme.secondary
+        Look.fxTertiary = scheme.tertiary
     }
 }

@@ -74,7 +74,43 @@ object CommentFeed {
         return text.trim()
     }
 
+    /**
+     * A post's first comments. Its own page and its web page are both tried, and every continuation either offers is
+     * followed until one yields comments (a page can carry a different loader than the one that holds the thread).
+     */
+    private suspend fun loadPost(key: String): CommentsPage {
+        var lastKeys = "no page"
+        var chapters = emptyList<Chapter>()
+        val sources = listOf<() -> JSONObject>(
+            { PostThreads.page(key) },
+            { PostThreads.webPage(key.removePrefix("post:")) },
+        )
+        var sawSection = false
+        for (source in sources) {
+            val page = runCatching { PostThreads.gate.withPermit { source() } }.getOrNull() ?: continue
+            val tokens = PostThreads.commentTokens(page)
+            if (tokens.isNotEmpty()) sawSection = true
+            for (token in tokens) {
+                val json = runCatching { InnerTube.postAny("next", JSONObject().put("continuation", token)) }.getOrNull() ?: continue
+                lastKeys = json.keys().asSequence().take(6).joinToString(",")
+                CommentPosting.absorb(json, key)
+                var parsed = parsePage(json)
+                // A first answer that is only a header and a loader: follow the loader.
+                var hops = 0
+                while (parsed.comments.isEmpty() && parsed.next != null && hops < 3) {
+                    val more = runCatching { InnerTube.postAny("next", JSONObject().put("continuation", parsed.next!!)) }.getOrNull() ?: break
+                    parsed = parsePage(more).let { if (it.total < 0) it.copy(total = parsed.total) else it }
+                    hops++
+                }
+                if (parsed.comments.isNotEmpty() || parsed.total == 0) return parsed.copy(chapters = chapters)
+            }
+        }
+        if (!sawSection) return CommentsPage(emptyList(), total = -1, disabled = true, next = null, chapters = chapters)
+        throw IOException("answers held no comments ($lastKeys)")
+    }
+
     private suspend fun load(videoId: String): CommentsPage = withContext(Dispatchers.IO) {
+        if (PostThreads.isPost(videoId)) return@withContext loadPost(videoId)
         var token: String? = null
         // A post's comments start from its own page, a video's from its watch page.
         val watch = if (PostThreads.isPost(videoId)) PostThreads.gate.withPermit { PostThreads.page(videoId) }

@@ -65,4 +65,5 @@
     <string name="player_removed_watch_later" translatable="false">Removed from Watch later</string>
     <string name="player_remove_watch_later" translatable="false">Remove from Watch later</string>
     <string name="settings_customize" translatable="false">Customize</string>
+    <string name="ui_customize_overrides" translatable="false">Customize is on, so its colours replace this theme. Light and dark still follow the setting above.</string>
 </resources>

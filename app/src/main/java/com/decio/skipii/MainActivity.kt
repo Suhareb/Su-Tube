@@ -109,6 +109,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
@@ -570,8 +571,15 @@ fun SkipiiApp() {
         tab == Tab.Home || tab == Tab.Subscriptions -> "home"
         else -> "other"
     }
-    BoxWithConstraints(Modifier.fillMaxSize().pageBackground(c.surface, lookSection)) {
-        LookEffects()
+    Look.section = lookSection
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { Look.windowSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
+            .pageBackground(c.surface, lookSection, effects = !Look.cfg.effectsOver)
+            .effectsOverlay(!settingsOpen || Look.cfg.effectsInSettings),
+    ) {
+        LookClockDriver()
         // The open player's shape on this window (PlayerUi.kt): the phone page, or on a wide window
         // Rail 3 — beside the rail on a tablet; across the whole screen, split at the fold, on an
         // open foldable (option B: More videos on the left page, the rest on the right).

@@ -272,7 +272,7 @@ internal fun NavPill(
                     // Glass (Settings › Appearance): see-through tone, a sheen along the top, a light edge; the
                     // open player's bar is solid again as it opens.
                     val glass = if (NavGlass.enabled) 1f - ramp(progress(), 0f, 0.3f) else 0f
-                    drawRect(c.surfaceVariant, alpha = away * (1f - 0.4f * glass))
+                    drawRect(c.surfaceVariant, alpha = away * (1f - 0.4f * glass) * (if (Look.panelsOn) Look.cfg.panelOpacity else 1f))
                     if (glass > 0f) {
                         drawRect(
                             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f * glass), Color.Transparent), endY = size.height * 0.6f),

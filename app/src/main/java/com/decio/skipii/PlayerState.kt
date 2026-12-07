@@ -273,6 +273,7 @@ class PlayerState(private val scope: CoroutineScope) {
         captions.clear()
         accountState = null
         inWatchLater = null
+        CommentTranslation.reset()
         loadAccountState(item.id)
         loadJob?.cancel()
         loadJob = scope.launch {

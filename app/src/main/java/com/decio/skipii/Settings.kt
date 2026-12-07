@@ -194,7 +194,7 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     Account(R.string.settings_account, Icons.Rounded.Person),
 }
 
-private val BarHeight = 64.dp
+internal val BarHeight = 64.dp
 /** Scrolled this far, the big title has folded into the bar. */
 private val FoldDistance = 70.dp
 private val OuterCorner = 21.dp
@@ -296,7 +296,7 @@ fun SettingsScreen(
                     SettingsPage.SponsorBlock -> SponsorBlockPage()
                     SettingsPage.Shorts -> ShortsPage()
                     SettingsPage.Appearance -> AppearancePage()
-                    SettingsPage.Customize -> CustomizePage()
+                    SettingsPage.Customize -> CustomizePage(scroll)
                     SettingsPage.Language -> LanguagePage()
                     SettingsPage.Notifications -> NotificationsPage(player)
                     SettingsPage.About -> AboutPage(player)
@@ -312,7 +312,7 @@ fun SettingsScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .pageBackground(c.surface)
+                .pageBackground(c.surface, "other", backdrop = false, effects = Look.cfg.effectsInSettings && !Look.cfg.effectsOver)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             val listWidth = (maxWidth * 0.45f).coerceIn(300.dp, 400.dp)
@@ -348,7 +348,7 @@ fun SettingsScreen(
 
     AnimatedContent(
         targetState = page,
-        modifier = Modifier.fillMaxSize().pageBackground(c.surface),
+        modifier = Modifier.fillMaxSize().pageBackground(c.surface, "other", backdrop = false, effects = Look.cfg.effectsInSettings && !Look.cfg.effectsOver),
         transitionSpec = {
             // Ledgii's shared axis X: in from 1/8 of the width while fading, out a little the other way.
             val dir = if (targetState != null) 1 else -1
@@ -951,7 +951,7 @@ private fun summaryOf(page: SettingsPage): String = when (page) {
         modeLabel(ThemeSettings.mode),
         if (ThemeSettings.amoled && ThemeSettings.mode != "light") "AMOLED" else null,
     ).joinDots()
-    SettingsPage.Customize -> listOfNotNull(
+    SettingsPage.Customize -> if (!Look.cfg.enabled) stringResource(R.string.settings_off) else listOfNotNull(
         if (Look.cfg.gradientOn) "Gradient" else null,
         if (Look.cfg.effectsOn) "Effects" else null,
         if (Look.cfg.imageOn && Look.hasImage) "Picture" else null,
@@ -1740,6 +1740,7 @@ private fun AppearancePage() {
             }
         }
     }
+    if (Look.cfg.enabled) Note(stringResource(R.string.ui_customize_overrides))
     // Custom font: any .ttf / .otf from the device (the picker lists every file type: font types
     // have no reliable MIME type), kept in the app's own storage.
     var fontNote by remember { mutableStateOf<String?>(null) }

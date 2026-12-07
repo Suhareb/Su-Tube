@@ -222,6 +222,14 @@ fun PlayerScreen(
                 val p = morph.progress.value
                 // Opaque throughout: at the small end it IS the mini-player card (same color).
                 drawRect(lerpColor(miniColor, pageColor, ramp(p, 0f, 0.6f)))
+                // The person's picture / gradient comes through the open page, as thick as the panels are set to be.
+                if (Look.panelsOn) {
+                    val k = ramp(p, 0.6f, 1f)
+                    if (k > 0f) {
+                        drawLook("video", Look.cfg, Look.image, size)
+                        drawRect(pageColor.copy(alpha = Look.cfg.panelOpacity * k))
+                    }
+                }
             }
             // Open: a hit target over the whole screen, so taps never reach the tabs beneath.
             // Collapsing: no hit target at all, so touches fall through to the mini-player.
@@ -231,7 +239,7 @@ fun PlayerScreen(
         Box(
             Modifier.fillMaxWidth().height(520.dp)
                 .graphicsLayer { alpha = ramp(morph.progress.value, DetailsFadeStart) }
-                .background(Brush.verticalGradient(listOf(c.primaryContainer.copy(alpha = 0.75f), c.surface))),
+                .background(Brush.verticalGradient(listOf(c.primaryContainer.copy(alpha = 0.75f).panel(), c.surface.panel()))),
         )
         ActionMessage(state, Modifier.align(Alignment.BottomCenter).zIndex(1f).padding(bottom = bottomClearance + 8.dp))
         // The details (and on a phone More videos; on a wide window the comments) in one list that
@@ -354,7 +362,7 @@ fun PlayerScreen(
                     if (related.isNotEmpty()) {
                         item(key = "moreTitle") { SectionTitle(stringResource(R.string.player_more_videos)) }
                         items(related, key = { "rel-" + it.id }) { video ->
-                            Box(Modifier.padding(horizontal = 20.dp)) { VideoRow(video, onClick = { onOpen(video) }) }
+                            VideoCard(video, onClick = { onOpen(video) }, modifier = Modifier.padding(horizontal = 14.dp))
                         }
                     } else if (state.loading) {
                         item(key = "loading") {
@@ -498,7 +506,7 @@ private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, co
             }
         }
         items(shown, key = { "more-" + it.id }) { video ->
-            Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { onOpen(video) }) }
+            VideoCard(video, onClick = { onOpen(video) }, modifier = Modifier.padding(horizontal = 10.dp))
         }
         if (related.isEmpty() && state.loading) item(key = "loading") {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {

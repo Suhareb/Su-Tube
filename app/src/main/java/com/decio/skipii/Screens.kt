@@ -978,7 +978,7 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSwipeRemove provides (if (removable && Account.signedIn) { v: VideoItem -> removeFrom(playlist, v) { feed.removeVideo(v.id) } } else null),
     ) {
-        Box(Modifier.fillMaxSize().pageBackground(MaterialTheme.colorScheme.surface)) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             CollapsingHeaderLayout(
                 resetKey = feed.generation,
                 header = {

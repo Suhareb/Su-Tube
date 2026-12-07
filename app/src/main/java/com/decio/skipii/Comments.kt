@@ -693,7 +693,7 @@ fun PlayerPanel(
                 .graphicsLayer { translationY = slide.value * size.height }
                 .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.22f))
                 .clip(shape)
-                .background(c.surfaceContainerLow)
+                .panelBackground(c.surfaceContainerLow)
                 // Swallow taps so nothing underneath reacts through the panel.
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .imePadding(),
@@ -1411,7 +1411,7 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
             if (replies.none { it.id == commentId } && state.repliesNext[id] != null && state.repliesLoading[id] != true) state.loadMoreReplies(parent)
         }
     }
-    Column(Modifier.fillMaxSize().pageBackground(c.surface).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().panelBackground(c.surface).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), onClose)
             Spacer(Modifier.width(12.dp))

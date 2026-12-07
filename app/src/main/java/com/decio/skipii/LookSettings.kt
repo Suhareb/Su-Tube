@@ -3,6 +3,11 @@ package com.decio.skipii
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,15 +65,38 @@ import kotlinx.coroutines.launch
  * shows the same layers in miniature.
  */
 @Composable
-fun CustomizePage() {
+fun CustomizePage(scroll: androidx.compose.foundation.ScrollState) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val k = Look.cfg
     var note by remember { mutableStateOf<String?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pinTop = with(density) { (androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density) + BarHeight.toPx()) }
 
     Spacer(Modifier.height(14.dp))
-    LookPreview()
+    // The preview rides along under the title bar as the page scrolls, so every change can be watched.
+    var naturalTop by remember { mutableStateOf(0f) }
+    Box(
+        Modifier
+            .onGloballyPositioned { naturalTop = it.positionInParent().y }
+            .zIndex(2f)
+            .graphicsLayer { translationY = maxOf(0f, scroll.value + pinTop - naturalTop) },
+    ) { LookPreview() }
+    Spacer(Modifier.height(14.dp))
+
+    Joined(1) { _, shape ->
+        SwitchSetting(
+            "look_master", shape, "Customize",
+            if (k.enabled) "On: Customize's colours and layers replace Appearance's theme. Light and dark still follow Appearance."
+            else "Off: the app uses Appearance's theme. Your Customize settings are kept.",
+            k.enabled, icon = Icons.Rounded.Tune,
+        ) { v -> Look.update { it.copy(enabled = v) } }
+    }
+    if (!k.enabled) {
+        Note("Turn Customize on to change colours, gradients, effects and pictures.")
+        return
+    }
     Spacer(Modifier.height(14.dp))
 
     // ── Themes ──
@@ -124,7 +152,7 @@ fun CustomizePage() {
                         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                         note = if (Look.import(text)) "Theme applied." else "The clipboard doesn't hold a Skipii theme."
                     }
-                    Pill("Restore original look", false) { Look.restoreOriginal(); note = "Back to the original look." }
+                    Pill("Reset Customize", false) { Look.restoreOriginal(); note = "Customize reset and turned off." }
                 }
             }
         }
@@ -144,16 +172,16 @@ fun CustomizePage() {
             1 -> SettingBox("look_palettes", shape) {
                 Text("Palettes", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("More start colours; the full list is in Appearance.", color = c.onSurfaceVariant, fontSize = 13.sp)
+                Text("Customize has its own palette: it replaces the one in Appearance while Customize is on.", color = c.onSurfaceVariant, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (ThemeSettings.wallpaperAvailable) Pill("Wallpaper", ThemeSettings.seed == null) { ThemeSettings.choose(null) }
-                    Look.extraPalettes.forEach { (n, hex) ->
-                        Pill(n, ThemeSettings.seed.equals(hex, true), swatch = LookColors.parse(hex)) { ThemeSettings.choose(hex) }
+                    if (ThemeSettings.wallpaperAvailable) Pill("Wallpaper", k.seed == null) { Look.update { it.copy(seed = null) } }
+                    (SKIPII_THEMES.map { it.name to it.hex } + Look.extraPalettes).forEach { (n, hex) ->
+                        Pill(n, k.seed.equals(hex, true), swatch = LookColors.parse(hex)) { Look.update { it.copy(seed = hex) } }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                HexField("Start colour (HEX)", ThemeSettings.seed?.takeIf { LookColors.parse(it) != null }) { v -> ThemeSettings.choose(v) }
+                HexField("Start colour (HEX)", k.seed?.takeIf { LookColors.parse(it) != null }) { v -> Look.update { it.copy(seed = v) } }
             }
             2 -> SwitchSetting(
                 "look_image_colors", shape, "Colours from the picture",
@@ -171,6 +199,7 @@ fun CustomizePage() {
                 HexField("Accent (selected chips, highlights)", k.accent) { v -> Look.update { it.copy(accent = v) } }
                 HexField("Surface (cards and sheets)", k.surface) { v -> Look.update { it.copy(surface = v) } }
                 HexField("Background (the page)", k.background) { v -> Look.update { it.copy(background = v) } }
+                HexField("Text", k.text) { v -> Look.update { it.copy(text = v) } }
                 val ratio = LookColors.contrast(c.onSurface, c.surface)
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -244,7 +273,7 @@ fun CustomizePage() {
     // ── Effects ──
     Spacer(Modifier.height(18.dp))
     GroupTitle("Animated effects")
-    Joined(if (k.effectsOn) 3 else 1) { i, shape ->
+    Joined(if (k.effectsOn) 5 else 1) { i, shape ->
         when (i) {
             0 -> SwitchSetting(
                 "look_effects", shape, "Animated effects", "Soft particles, stars, glitter and glow behind the content.",
@@ -259,12 +288,30 @@ fun CustomizePage() {
                     Pill("Glitter", k.glitter) { Look.update { it.copy(glitter = !it.glitter) } }
                     Pill("Glow", k.glow) { Look.update { it.copy(glow = !it.glow) } }
                     Pill("Moving gradient", k.flow) { Look.update { it.copy(flow = !it.flow) } }
+                    Pill("Rain", k.rain) { Look.update { it.copy(rain = !it.rain) } }
+                    Pill("Snow", k.snow) { Look.update { it.copy(snow = !it.snow) } }
+                    Pill("Petals", k.petals) { Look.update { it.copy(petals = !it.petals) } }
                 }
                 if (k.performance && (k.glow || k.flow)) {
                     Spacer(Modifier.height(8.dp))
                     Text("Glow and the moving gradient are off while performance mode is on.", color = c.onSurfaceVariant, fontSize = 12.5.sp)
                 }
             }
+            2 -> SwitchSetting(
+                "look_effects_over", shape, "Show over the app",
+                if (k.effectsOver) "Falling effects drift over the screens, not just behind them." else "Behind the content only.",
+                k.effectsOver,
+            ) { v -> Look.update { it.copy(effectsOver = v) } }
+            3 -> if (k.effectsOver) SwitchSetting(
+                "look_effects_media", shape, "Keep clear of videos and thumbnails",
+                "Effects vanish where they would cross a video or a thumbnail, and never appear on one.",
+                k.avoidMedia,
+            ) { v -> Look.update { it.copy(avoidMedia = v) } }
+            else SwitchSetting(
+                "look_effects_settings", shape, "Show in Settings",
+                "Also animate the Settings pages.",
+                k.effectsInSettings,
+            ) { v -> Look.update { it.copy(effectsInSettings = v) } }
             else -> SettingBox("look_effect_tune", shape) {
                 SliderRow("Speed", k.speed, 0.2f, 3f, "%.1fx".format(k.speed)) { v -> Look.update { it.copy(speed = v) } }
                 SliderRow("Density", k.density, 0f, 1f, "${(k.density * 100).toInt()}%") { v -> Look.update { it.copy(density = v) } }
@@ -273,6 +320,31 @@ fun CustomizePage() {
             }
         }
     }
+
+    if (k.effectsOn && k.effectsOver) {
+        Joined(1) { _, shape ->
+            SwitchSetting(
+                "look_effects_settings", shape, "Show in Settings", "Also animate the Settings pages.",
+                k.effectsInSettings,
+            ) { v -> Look.update { it.copy(effectsInSettings = v) } }
+        }
+    }
+
+    // ── Panels ──
+    Spacer(Modifier.height(18.dp))
+    GroupTitle("Panels")
+    Joined(if (k.panels) 2 else 1) { i, shape ->
+        if (i == 0) SwitchSetting(
+            "look_panels", shape, "Theme the panels",
+            "The comments panel, the video page, the tab bar and the video cards let the gradient or picture show through. Other windows stay as they are.",
+            k.panels,
+        ) { v -> Look.update { it.copy(panels = v) } }
+        else SettingBox("look_panel_opacity", shape) {
+            SliderRow("Panel opacity", k.panelOpacity, 0f, 1f, if (k.panelOpacity <= 0.01f) "Clear" else "${(k.panelOpacity * 100).toInt()}%") { v -> Look.update { it.copy(panelOpacity = v) } }
+            Text("Clear shows the background fully; 100% is the plain panel colour.", color = c.onSurfaceVariant, fontSize = 12.5.sp)
+        }
+    }
+    if (!Look.panelsOn) Note("Panels only change while a gradient or picture is on.")
 
     // ── Picture ──
     Spacer(Modifier.height(18.dp))
@@ -360,9 +432,8 @@ private fun LookPreview() {
     val c = MaterialTheme.colorScheme
     val k = Look.cfg
     Box(
-        Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(24.dp)).pageBackground(c.surface, "home"),
+        Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(24.dp)).pageBackground(c.surface, "home", effects = true),
     ) {
-        LookEffects(Modifier.fillMaxSize(), k)
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(c.primary))
@@ -376,10 +447,9 @@ private fun LookPreview() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { n ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.surfaceContainerHigh).padding(10.dp)) {
-                        Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(8.dp)).background(if (n == 0) c.secondaryContainer else c.tertiaryContainer))
-                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(8.dp)).background(if (n == 0) c.secondaryContainer else c.tertiaryContainer))
+                        Spacer(Modifier.height(4.dp))
                         Text("Video title", color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("Channel", color = c.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }

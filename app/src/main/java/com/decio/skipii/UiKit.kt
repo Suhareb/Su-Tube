@@ -392,10 +392,10 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                 onClick()
             }
             .graphicsLayer { shadowElevation = 18.dp.toPx() * lift; this.shape = shape; clip = true; ambientShadowColor = Color.Black; spotShadowColor = Color.Black }
-            .background(if (lift > 0f) androidx.compose.ui.graphics.lerp(c.surfaceContainerLow, c.surfaceContainerHighest, lift) else c.surfaceContainerLow)
+            .background((if (lift > 0f) androidx.compose.ui.graphics.lerp(c.surfaceContainerLow, c.surfaceContainerHighest, lift) else c.surfaceContainerLow).panel())
             .padding(5.dp),
     ) {
-        Box {
+        Box(Modifier.lookMask()) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 23)
             DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart), serverPercent = video.watchedPercent)
@@ -472,7 +472,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, queueSwipe: Boolean = true, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(140.dp)) {
-            Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 16)
+            Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f).lookMask(), radius = 16)
             DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true)
             if (queueSwipe) QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(6.dp), small = true)
         }

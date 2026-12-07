@@ -45,7 +45,7 @@ object PostThreads {
         return webPage(id)
     }
 
-    private fun webPage(id: String): JSONObject {
+    internal fun webPage(id: String): JSONObject {
         val request = okhttp3.Request.Builder().url("https://www.youtube.com/post/$id")
             .header("User-Agent", Net.USER_AGENT).header("Accept-Language", "en-US,en;q=0.9").header("Cookie", "SOCS=CAI").build()
         val html = Net.client.newCall(request).execute().use { r ->
@@ -69,6 +69,18 @@ object PostThreads {
             if (token == null) o.optJSONObject("continuationItemRenderer")?.collectStrings("token")?.firstOrNull()?.let { token = it }
         }
         return token
+    }
+
+    /** Every loader token on a post page worth trying, the comments section's first. */
+    fun commentTokens(page: JSONObject): List<String> {
+        val found = LinkedHashSet<String>()
+        page.forEachObject { o ->
+            if (o.optString("sectionIdentifier") == "comment-item-section") o.collectStrings("token").firstOrNull()?.let(found::add)
+        }
+        page.forEachObject { o ->
+            o.optJSONObject("continuationItemRenderer")?.collectStrings("token")?.firstOrNull()?.let(found::add)
+        }
+        return found.take(4)
     }
 
     /** The post's comments, loaded once and kept while the feed is scrolled. */

@@ -72,13 +72,16 @@ object CommentTranslation {
     val languages = listOf("en", "es", "fr", "de", "pt", "it", "ru", "ar", "hi", "id", "tr", "ja", "ko", "zh", "vi", "nl", "pl")
 
     fun init(context: Context) {
+        // Translation is per video and only on request: nothing is remembered between videos or runs.
         val p = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).also { prefs = it }
-        target = p.getString(KEY, "").orEmpty()
+        p.edit().remove(KEY).apply()
     }
+
+    /** A new video: translation is off again until the person asks for it. */
+    fun reset() { if (target.isNotEmpty() || done.isNotEmpty()) choose("") }
 
     fun choose(language: String) {
         target = language
-        prefs?.edit()?.putString(KEY, language)?.apply()
         done.clear(); sourceOf.clear(); original.clear(); failed.clear(); failedOnce = false
         if (language.isNotEmpty()) CaptionTranslator.refresh()
     }
