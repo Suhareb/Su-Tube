@@ -21,6 +21,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         // The iOS client only adds HLS livestream formats; Skipii plays VOD, so skip that request.
         org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor.setFetchIosClient(false)
         ThemeSettings.init(this)
+        Look.init(this)
         AppFont.init(this)
         HomeFeed.init(this)
         Inbox.init(this)

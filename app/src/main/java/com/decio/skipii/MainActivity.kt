@@ -564,7 +564,14 @@ fun SkipiiApp() {
     var miniTopShare by rememberSaveable { mutableStateOf(-1f) }
     val miniDragX = remember { androidx.compose.animation.core.Animatable(0f) }
     val miniDragY = remember { androidx.compose.animation.core.Animatable(0f) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+    val lookSection = when {
+        player.current != null && player.expanded -> "video"
+        tab == Tab.Search -> "search"
+        tab == Tab.Home || tab == Tab.Subscriptions -> "home"
+        else -> "other"
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().pageBackground(c.surface, lookSection)) {
+        LookEffects()
         // The open player's shape on this window (PlayerUi.kt): the phone page, or on a wide window
         // Rail 3 — beside the rail on a tablet; across the whole screen, split at the fold, on an
         // open foldable (option B: More videos on the left page, the rest on the right).

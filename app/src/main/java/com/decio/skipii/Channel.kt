@@ -390,7 +390,7 @@ fun ChannelScreen(
     }
     val tabLabels = tabs.map { tabLabel(it) }
 
-    Box(Modifier.fillMaxSize().background(c.surface)) {
+    Box(Modifier.fillMaxSize().pageBackground(c.surface)) {
     CollapsingHeaderLayout(
         header = {
         Row(

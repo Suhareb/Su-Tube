@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.Forum
 import android.Manifest
 import android.content.Intent
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -186,6 +187,7 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     SponsorBlock(R.string.settings_sponsorblock, Icons.Rounded.FastForward),
     Shorts(R.string.ui_shorts, Icons.Rounded.SlowMotionVideo),
     Appearance(R.string.ui_appearance, Icons.Rounded.Palette),
+    Customize(R.string.settings_customize, Icons.Rounded.AutoAwesome),
     Language(R.string.language_title, Icons.Rounded.Translate),
     Notifications(R.string.settings_notifications, Icons.Rounded.Notifications),
     About(R.string.settings_about, Icons.Rounded.Info),
@@ -294,6 +296,7 @@ fun SettingsScreen(
                     SettingsPage.SponsorBlock -> SponsorBlockPage()
                     SettingsPage.Shorts -> ShortsPage()
                     SettingsPage.Appearance -> AppearancePage()
+                    SettingsPage.Customize -> CustomizePage()
                     SettingsPage.Language -> LanguagePage()
                     SettingsPage.Notifications -> NotificationsPage(player)
                     SettingsPage.About -> AboutPage(player)
@@ -309,7 +312,7 @@ fun SettingsScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(c.surface)
+                .pageBackground(c.surface)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             val listWidth = (maxWidth * 0.45f).coerceIn(300.dp, 400.dp)
@@ -345,7 +348,7 @@ fun SettingsScreen(
 
     AnimatedContent(
         targetState = page,
-        modifier = Modifier.fillMaxSize().background(c.surface),
+        modifier = Modifier.fillMaxSize().pageBackground(c.surface),
         transitionSpec = {
             // Ledgii's shared axis X: in from 1/8 of the width while fading, out a little the other way.
             val dir = if (targetState != null) 1 else -1
@@ -587,7 +590,7 @@ private fun FrontPage(player: PlayerState, entered: Boolean, selected: SettingsP
     }
     Column(Modifier.riseIn(entered, 5)) {
         GroupLabel(stringResource(R.string.settings_group_look))
-        CategoryTiles(listOf(SettingsPage.Appearance, SettingsPage.Language), selected, onOpen)
+        CategoryTiles(listOf(SettingsPage.Appearance, SettingsPage.Customize, SettingsPage.Language), selected, onOpen)
     }
     Column(Modifier.padding(top = 24.dp).riseIn(entered, 6)) {
         CategoryTiles(listOf(SettingsPage.Notifications, SettingsPage.About), selected, onOpen)
@@ -698,7 +701,7 @@ private fun GroupLabel(text: String) {
 
 /** Rows that touch: 3 dp apart, small inner corners, the block's outer corners round. */
 @Composable
-private fun Joined(count: Int, item: @Composable (index: Int, shape: Shape) -> Unit) {
+internal fun Joined(count: Int, item: @Composable (index: Int, shape: Shape) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(JoinGap)) {
         for (i in 0 until count) item(i, joinedShape(i, count))
     }
@@ -771,7 +774,7 @@ private fun Tile(icon: ImageVector, title: String, line: String?, shape: Shape, 
     Tile(icon, AnnotatedString(title), line?.let(::AnnotatedString), shape, null, selected, onClick)
 
 @Composable
-private fun IconSquare(icon: ImageVector) {
+internal fun IconSquare(icon: ImageVector) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = c.primary, modifier = Modifier.size(22.dp))
@@ -948,6 +951,11 @@ private fun summaryOf(page: SettingsPage): String = when (page) {
         modeLabel(ThemeSettings.mode),
         if (ThemeSettings.amoled && ThemeSettings.mode != "light") "AMOLED" else null,
     ).joinDots()
+    SettingsPage.Customize -> listOfNotNull(
+        if (Look.cfg.gradientOn) "Gradient" else null,
+        if (Look.cfg.effectsOn) "Effects" else null,
+        if (Look.cfg.imageOn && Look.hasImage) "Picture" else null,
+    ).joinDots().ifBlank { "Colours, gradients, effects, pictures" }
     SettingsPage.Language -> AppLanguage.choices.firstOrNull { it.tag == AppLanguage.pickedChoice }?.name ?: phoneLanguageLabel()
     SettingsPage.Notifications -> Bells.on.size.let { n ->
         if (n == 0) stringResource(R.string.settings_bells_none) else pluralStringResource(R.plurals.settings_bells_count, n, n.toString())
@@ -1047,6 +1055,11 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(ap, "hide_all_watched", str(R.string.ui_hide_all_title), listOf(str(R.string.ui_hide_all_line), "watched", "hide", "feed")))
     add(Entry(ap, "home_fresh", str(R.string.ui_home_fresh_title), listOf(str(R.string.ui_home_fresh_line), "home", "feed", "algorithm", "recommendations")))
     add(Entry(ap, "theme", str(R.string.settings_theme), listOf(str(R.string.ui_theme_wallpaper)) + SKIPII_THEMES.map { it.name }))
+    add(Entry(SettingsPage.Customize, "look_gradient", "Gradient background", listOf("gradient", "colour", "color", "background")))
+    add(Entry(SettingsPage.Customize, "look_effects", "Animated effects", listOf("particles", "stars", "glitter", "glow", "animation")))
+    add(Entry(SettingsPage.Customize, "look_image_pick", "Background picture", listOf("image", "gallery", "wallpaper", "photo")))
+    add(Entry(SettingsPage.Customize, "look_roles", "Your own colours", listOf("hex", "primary", "secondary", "tertiary", "accent", "surface")))
+    add(Entry(SettingsPage.Customize, "look_performance", "Reduced effects", listOf("performance", "battery", "lite")))
     add(Entry(SettingsPage.Language, "lang", str(R.string.language_title), AppLanguage.choices.map { it.name } + str(R.string.language_phone)))
     val nt = SettingsPage.Notifications
     add(Entry(nt, "alerts", str(R.string.settings_alerts_title), listOf(str(R.string.settings_alerts_line), "likes", "followers", "mentions", "replies", "push")))
@@ -1153,7 +1166,7 @@ private val LocalFind = staticCompositionLocalOf<Find?> { null }
  * back, both opaque) after the page scrolls to it.
  */
 @Composable
-private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val find = LocalFind.current
     val glow = remember { Animatable(0f) }
@@ -1178,7 +1191,7 @@ private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier
 
 /** Title and line, with a switch; the whole row toggles. On an RTL-language phone the switch sits left, mirrored (0.5.64). */
 @Composable
-private fun SwitchSetting(
+internal fun SwitchSetting(
     key: String,
     shape: Shape,
     title: String,
@@ -1221,7 +1234,7 @@ private fun SwitchSetting(
 
 /** A title (and line) over a row of choice chips. */
 @Composable
-private fun <T> ChipsSetting(
+internal fun <T> ChipsSetting(
     key: String,
     shape: Shape,
     title: String,
@@ -1275,7 +1288,7 @@ private fun <T> Chips(options: List<Pair<T, String>>, selected: T, enabled: Bool
 
 /** A row that goes somewhere (a link, a check). */
 @Composable
-private fun LinkSetting(key: String, shape: Shape, icon: ImageVector, title: String, line: String, onClick: () -> Unit) {
+internal fun LinkSetting(key: String, shape: Shape, icon: ImageVector, title: String, line: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     SettingBox(key, shape, Modifier.pressable(pressedScale = 0.98f, onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1292,7 +1305,7 @@ private fun LinkSetting(key: String, shape: Shape, icon: ImageVector, title: Str
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

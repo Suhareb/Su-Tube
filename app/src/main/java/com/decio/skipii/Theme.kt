@@ -670,6 +670,10 @@ fun ColorScheme.amoled(): ColorScheme = copy(
 fun themedScheme(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
     schemeFor(context, seedHex, dark).let { if (dark && ThemeSettings.amoled) it.amoled() else it }
 
+/** [themedScheme] for the app itself: the seed may come from the background picture, and the person's colour overrides sit on top. */
+fun appScheme(context: Context, dark: Boolean): ColorScheme =
+    Look.applyColors(themedScheme(context, Look.effectiveSeed, dark), dark)
+
 @Composable
 fun isDarkTheme(): Boolean = when (ThemeSettings.mode) {
     "dark" -> true
@@ -682,7 +686,7 @@ fun isDarkTheme(): Boolean = when (ThemeSettings.mode) {
 fun SkipiiTheme(content: @Composable () -> Unit) {
     val dark = isDarkTheme()
     val context = LocalContext.current
-    val scheme = themedScheme(context, ThemeSettings.seed, dark)
+    val scheme = appScheme(context, dark)
     SystemBars(dark, scheme.surface)
     MaterialTheme(colorScheme = scheme, shapes = ExpressiveShapes, typography = appTypography()) {
         CompositionLocalProvider(

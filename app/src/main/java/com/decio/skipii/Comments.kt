@@ -1411,7 +1411,7 @@ fun NotificationCommentsScreen(target: CommentTarget, onClose: () -> Unit, onOpe
             if (replies.none { it.id == commentId } && state.repliesNext[id] != null && state.repliesLoading[id] != true) state.loadMoreReplies(parent)
         }
     }
-    Column(Modifier.fillMaxSize().background(c.surface).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().pageBackground(c.surface).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), onClose)
             Spacer(Modifier.width(12.dp))
