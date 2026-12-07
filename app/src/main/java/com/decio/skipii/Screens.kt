@@ -230,7 +230,7 @@ fun SubscriptionsScreen(
                 // Always present (empty until loaded) so its arrival never shifts the list; the
                 // row kept from last time shows from the first frame (LibraryData).
                 item(key = "channels") { if (lib.channels.isNotEmpty() && kind == 0) ChannelRail(lib.channels) }
-            }, scrollToTop = scrollToTop, indicatorTop = top)
+            }, scrollToTop = scrollToTop, indicatorTop = top, shortsOpen = if (kind == 1) LocalShortsOpener.current else null)
         } else {
             LazyColumn(contentPadding = contentPadding.withTop(top)) {
                 item {

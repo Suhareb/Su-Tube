@@ -127,7 +127,7 @@ class ShortsGridState(private val scope: CoroutineScope) {
 
 /** A short in the grid: its tall cover, then its title (and views when known) underneath. */
 @Composable
-private fun ShortGridTile(short: VideoItem, title: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun ShortGridTile(short: VideoItem, title: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(modifier.pressable(pressedScale = 0.97f, onClick = onClick).lookMask()) {
         Thumbnail(short.thumbnail, Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)), radius = 16)
@@ -184,6 +184,18 @@ fun ShortsGridScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Shorts as the Shorts tab's two-column grid, inside any LazyColumn; [onOpen] gets the tapped one's place in [shorts]. */
+fun androidx.compose.foundation.lazy.LazyListScope.shortTiles(shorts: List<VideoItem>, onOpen: (Int) -> Unit) {
+    val rows = shorts.chunked(2)
+    items(rows.size, key = { "st-" + rows[it].first().id }) { index ->
+        val row = rows[index]
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEachIndexed { n, short -> ShortGridTile(short, short.title, Modifier.weight(1f)) { onOpen(index * 2 + n) } }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }

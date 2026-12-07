@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.Dispatchers
@@ -794,10 +795,16 @@ fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.
 }
 
 /** The effects drawn over everything (when set to), above the content; media cut out when asked. */
-fun Modifier.effectsOverlay(enabled: Boolean): Modifier = drawWithContent {
+fun Modifier.effectsOverlay(show: Boolean, bottomOnly: Boolean = false): Modifier = drawWithContent {
     drawContent()
     val k = Look.cfg
-    if (enabled && k.effectsOver && Look.anyEffect(k)) drawEffects(k, if (k.avoidMedia) Look.media.values else null)
+    if (show && Look.anyEffect(k)) {
+        val keep = if (k.avoidMedia && k.effectsOver) Look.media.values else null
+        if (bottomOnly) {
+            val foot = 128.dp.toPx()
+            clipRect(0f, size.height - foot, size.width, size.height) { drawEffects(k, keep) }
+        } else drawEffects(k, keep)
+    }
 }
 
 /** Keeps the shared clock ticking while something animates: nothing runs when no effect is on, animations are off, or the app is hidden. */

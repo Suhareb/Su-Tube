@@ -312,7 +312,7 @@ fun SettingsScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .pageBackground(c.surface, "other", backdrop = false, effects = Look.cfg.effectsInSettings && !Look.cfg.effectsOver)
+                .background(c.surface)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             val listWidth = (maxWidth * 0.45f).coerceIn(300.dp, 400.dp)
@@ -348,7 +348,7 @@ fun SettingsScreen(
 
     AnimatedContent(
         targetState = page,
-        modifier = Modifier.fillMaxSize().pageBackground(c.surface, "other", backdrop = false, effects = Look.cfg.effectsInSettings && !Look.cfg.effectsOver),
+        modifier = Modifier.fillMaxSize().background(c.surface),
         transitionSpec = {
             // Ledgii's shared axis X: in from 1/8 of the width while fading, out a little the other way.
             val dir = if (targetState != null) 1 else -1

@@ -576,8 +576,9 @@ fun SkipiiApp() {
         Modifier
             .fillMaxSize()
             .onSizeChanged { Look.windowSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
-            .pageBackground(c.surface, lookSection, effects = !Look.cfg.effectsOver)
-            .effectsOverlay(!settingsOpen || Look.cfg.effectsInSettings),
+            .pageBackground(c.surface, lookSection, backdrop = !settingsOpen, effects = !settingsOpen && !Look.cfg.effectsOver)
+            // Over the app (and over Settings when asked); in full-screen Shorts only over the tab bar at the foot.
+            .effectsOverlay(if (settingsOpen) Look.cfg.effectsInSettings else Look.cfg.effectsOver, bottomOnly = immersive && !settingsOpen),
     ) {
         LookClockDriver()
         // The open player's shape on this window (PlayerUi.kt): the phone page, or on a wide window

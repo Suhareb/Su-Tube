@@ -257,6 +257,7 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22) {
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier
+            .lookMask()
             .clip(RoundedCornerShape(radius.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     )

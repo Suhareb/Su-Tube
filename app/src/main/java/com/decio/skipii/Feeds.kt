@@ -520,6 +520,8 @@ fun FeedList(
     gridExtra: (@Composable (Modifier) -> Unit)? = null,
     /** Shows only the videos this accepts (a playlist's chips); null shows them all. */
     filter: ((VideoItem) -> Boolean)? = null,
+    /** Set: the videos are shorts, shown as the Shorts tab's grid, and a tap opens Shorts at that one. */
+    shortsOpen: ((List<VideoItem>, Int) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val list = rememberScrollToTop(scrollToTop)
@@ -537,7 +539,7 @@ fun FeedList(
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(state = list, contentPadding = contentPadding) {
         header()
-        videoCards(shown, columns, onOpen, extra = gridExtra)
+        if (shortsOpen != null) shortTiles(shown) { i -> shortsOpen(shown, i) } else videoCards(shown, columns, onOpen, extra = gridExtra)
         if (filter != null && shown.isEmpty() && feed.videos.isNotEmpty() && !feed.hasMore && !feed.loading) item {
             Text(
                 stringResource(R.string.ui_filter_no_match),
