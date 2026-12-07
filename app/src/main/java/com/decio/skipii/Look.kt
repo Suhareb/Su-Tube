@@ -299,7 +299,15 @@ object Look {
     @Volatile var fxTertiary: Color = Color(0xFFD6005C)
 
     /** Video thumbnails and the video itself, where the effects keep clear (window coordinates). */
-    val media = java.util.concurrent.ConcurrentHashMap<Any, androidx.compose.ui.geometry.Rect>()
+    val media = java.util.concurrent.ConcurrentHashMap<Any, Pair<String, androidx.compose.ui.geometry.Rect>>()
+    @Volatile var activeLayer: String = "main"
+
+    /** The rects the effects keep out of right now: the video, and the thumbnails of the screen that is on top (none under Settings). */
+    fun keepClear(): List<androidx.compose.ui.geometry.Rect> {
+        val top = activeLayer
+        if (top == "none") return emptyList()
+        return media.values.filter { it.first == "video" || it.first == top }.map { it.second }
+    }
 
     fun anyEffect(k: LookConfig = cfg) = k.enabled && k.effectsOn && (k.particles || k.stars || k.glitter || k.glow || k.flow || k.rain || k.snow || k.petals)
 
@@ -607,14 +615,17 @@ fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = 
 }
 
 /** Registers this thumbnail / video as a place the effects keep out of (when they're drawn over the app and told to). */
-fun Modifier.lookMask(): Modifier = composed {
+val LocalLookLayer = androidx.compose.runtime.staticCompositionLocalOf { "main" }
+
+fun Modifier.lookMask(layer: String? = null): Modifier = composed {
     val k = Look.cfg
+    val tag = layer ?: LocalLookLayer.current
     if (!(k.enabled && k.effectsOn && k.effectsOver && k.avoidMedia)) {
         this
     } else {
         val key = remember { Any() }
         DisposableEffect(key) { onDispose { Look.media.remove(key) } }
-        this.onGloballyPositioned { if (it.isAttached) Look.media[key] = it.boundsInWindow() }
+        this.onGloballyPositioned { if (it.isAttached) Look.media[key] = tag to it.boundsInWindow() }
     }
 }
 
@@ -681,7 +692,7 @@ private fun specks(kind: Int, count: Int): List<Speck> = synchronized(speckCache
  * glitter, glow, a moving gradient, rain, snow and falling petals, in any combination. With [keepOut] (the effects are over the
  * app) the video thumbnails and the video are cut out, so whatever falls into one is gone and nothing appears on one.
  */
-fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.ui.geometry.Rect>?) {
+fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.ui.geometry.Rect>?, overApp: Boolean = false) {
     if (!Look.anyEffect(cfg)) return
     val perf = cfg.performance
     val density = (cfg.density * if (perf) 0.4f else 1f).coerceIn(0f, 1f)
@@ -701,7 +712,7 @@ fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.
         canvas.save()
         keepOut!!.forEach { r -> canvas.clipRect(r.left, r.top, r.right, r.bottom, androidx.compose.ui.graphics.ClipOp.Difference) }
     }
-    if (cfg.flow && !perf) {
+    if (cfg.flow && !perf && !overApp) {
         val colors = if (cfg.gradientOn) cfg.gradientColors.mapNotNull(LookColors::parse) else listOf(primary, tertiary, secondary)
         val a = t * 0.15f
         val dx = cos(a); val dy = sin(a)
@@ -713,7 +724,7 @@ fun DrawScope.drawEffects(cfg: LookConfig, keepOut: Collection<androidx.compose.
             )
         }
     }
-    if (cfg.glow && !perf) {
+    if (cfg.glow && !perf && !overApp) {
         for (i in 0 until 3) {
             val cx = w * (0.5f + 0.38f * sin(t * (0.11f + 0.04f * i) + i * 2.1f))
             val cy = h * (0.5f + 0.38f * cos(t * (0.09f + 0.05f * i) + i * 1.3f))
@@ -799,11 +810,12 @@ fun Modifier.effectsOverlay(show: Boolean, bottomOnly: Boolean = false): Modifie
     drawContent()
     val k = Look.cfg
     if (show && Look.anyEffect(k)) {
-        val keep = if (k.avoidMedia && k.effectsOver) Look.media.values else null
+        // Over the app the tinting layers (glow, moving gradient) would wash over everything, so only the falling ones draw.
+        val keep = if (k.avoidMedia && k.effectsOver) Look.keepClear() else null
         if (bottomOnly) {
             val foot = 128.dp.toPx()
-            clipRect(0f, size.height - foot, size.width, size.height) { drawEffects(k, keep) }
-        } else drawEffects(k, keep)
+            clipRect(0f, size.height - foot, size.width, size.height) { drawEffects(k, keep, overApp = true) }
+        } else drawEffects(k, keep, overApp = true)
     }
 }
 

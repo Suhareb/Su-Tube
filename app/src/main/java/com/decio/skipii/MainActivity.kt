@@ -572,6 +572,12 @@ fun SkipiiApp() {
         else -> "other"
     }
     Look.section = lookSection
+    // Which screen's thumbnails the falling effects keep clear of: only what is actually on top.
+    Look.activeLayer = when {
+        settingsOpen -> "none"
+        player.current != null && player.expanded -> "player"
+        else -> "main"
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -879,6 +885,7 @@ fun SkipiiApp() {
         // The player morphs out of (and back into) the mini-player; see PlayerMorph.
         if (showPlayer && !showFullscreen && !tabletop && !tv) {
             Box(Modifier.padding(start = playerStart)) {
+                CompositionLocalProvider(LocalLookLayer provides "player") {
                 PlayerScreen(
                     player, morph,
                     onOpen = ::openVideo,
@@ -889,6 +896,7 @@ fun SkipiiApp() {
                     layout = playerLayout,
                     statusBleed = playerStart,
                 )
+                }
             }
         }
 

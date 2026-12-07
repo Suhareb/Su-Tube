@@ -60,7 +60,7 @@ object SharedVideoTexture {
 @Composable
 fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
     AndroidView(
-        modifier = modifier.lookMask(),
+        modifier = modifier.lookMask("video"),
         factory = { context ->
             TextureView(context).apply {
                 // A view created after the texture exists shows it straight away.
