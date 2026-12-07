@@ -6,9 +6,9 @@ No ads. Use it signed out, or sign in with Google to get your own recommendation
 subscriptions, history and playlists, with likes, subscribes and watch history syncing back.
 Sponsor segments get skipped with [SponsorBlock](https://sponsor.ajay.app).
 
-| Search | Player | Mini-player |
-|---|---|---|
-| ![Search](docs/screens/step1-search.png) | ![Player](docs/screens/step1-player.png) | ![Mini-player](docs/screens/step1-mini.png) |
+| Home & Mini-player | Video Player & Controls | Shorts | Library |
+|---|---|---|---|
+| ![Home & Mini-player](1000085552.jpg) | ![Video Player & Controls](1000085551.jpg) | ![Shorts](1000085550.jpg) | ![Library](1000085553.jpg) |
 
 ## Download
 
