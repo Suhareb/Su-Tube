@@ -8,7 +8,7 @@ Sponsor segments get skipped with [SponsorBlock](https://sponsor.ajay.app).
 
 | Home & Mini-player | Video Player & Controls | Shorts | Library |
 |---|---|---|---|
-| ![Home & Mini-player](1000085552.jpg) | ![Video Player & Controls](1000085551.jpg) | ![Shorts](1000085550.jpg) | ![Library](1000085553.jpg) |
+| ![Home & Mini-player](docs/screens/Screenshot_20261207-073124~2.jpg) | ![Video Player & Controls](docs/screens/Screenshot_20261207-073414~2.jpg) | ![Shorts](docs/screens/Screenshot_20261207-073457~2.jpg) | ![Library](docs/screens/Screenshot_20261207-073512~3.jpg) |
 
 ## Download
 
