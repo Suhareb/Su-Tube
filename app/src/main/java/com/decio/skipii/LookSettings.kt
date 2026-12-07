@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -72,7 +73,8 @@ fun CustomizePage(scroll: androidx.compose.foundation.ScrollState) {
     val k = Look.cfg
     var note by remember { mutableStateOf<String?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val pinTop = with(density) { (androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density) + BarHeight.toPx()) }
+    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density)
+    val pinTop: Float = statusTop + with(density) { BarHeight.toPx() }
 
     Spacer(Modifier.height(14.dp))
     // The preview rides along under the title bar as the page scrolls, so every change can be watched.
