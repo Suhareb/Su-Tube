@@ -1,7 +1,10 @@
 package com.decio.skipii
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
@@ -140,24 +143,39 @@ private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable
             Modifier
                 .graphicsLayer { translationX = offset.value; alpha = 1f - 0.4f * progress }
                 .pointerInput(video.id) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { armed = false },
-                        onDragEnd = {
-                            scope.launch {
-                                if (offset.value < -width * 0.4f) {
-                                    offset.animateTo(-width, androidx.compose.animation.core.tween(180))
-                                    Dismissed.hide(video, false)
-                                    act(video)
-                                } else offset.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                    // Looks at touches before the card's own swipe-right (queue) and tap handlers, and only takes a
+                    // clear leftward drag; everything else passes through untouched.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var dx = 0f
+                        var dy = 0f
+                        var taking = false
+                        armed = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            val move = ch.positionChange()
+                            dx += move.x
+                            dy += move.y
+                            if (!taking) {
+                                if (kotlin.math.abs(dy) > viewConfiguration.touchSlop && kotlin.math.abs(dy) > kotlin.math.abs(dx)) return@awaitEachGesture
+                                if (dx > viewConfiguration.touchSlop) return@awaitEachGesture
+                                if (dx < -viewConfiguration.touchSlop) taking = true else continue
                             }
-                        },
-                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
-                    ) { change, drag ->
-                        change.consume()
-                        val next = (offset.value + drag).coerceAtMost(0f)
-                        val past = next < -width * 0.4f
-                        if (past != armed) { armed = past; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
-                        scope.launch { offset.snapTo(next) }
+                            ch.consume()
+                            val next = (offset.value + move.x).coerceAtMost(0f)
+                            val past = next < -width * 0.4f
+                            if (past != armed) { armed = past; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
+                            scope.launch { offset.snapTo(next) }
+                        }
+                        if (taking) scope.launch {
+                            if (offset.value < -width * 0.4f) {
+                                offset.animateTo(-width, androidx.compose.animation.core.tween(180))
+                                Dismissed.hide(video, false)
+                                act(video)
+                            } else offset.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                        }
                     }
                 },
         )
