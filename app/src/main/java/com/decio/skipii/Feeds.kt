@@ -108,7 +108,7 @@ object SwipeNotInterested {
 /** Runs "Not interested" for a card (provided by the shell, which owns the player's account calls). */
 val LocalNotInterested = androidx.compose.runtime.staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
 
-/** A card that slides away to the right into "Not interested" (only where YouTube sent that action for the card). */
+/** A card that slides away to the left into "Not interested" (only where YouTube sent that action for the card). */
 @Composable
 private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
     val act = LocalNotInterested.current
@@ -123,13 +123,13 @@ private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable
     var width by remember { mutableStateOf(1f) }
     var armed by remember(video.id) { mutableStateOf(false) }
     Box(modifier.onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }) {
-        val progress = (offset.value / (width * 0.4f)).coerceIn(0f, 1f)
-        if (offset.value > 0f) {
+        val progress = (-offset.value / (width * 0.4f)).coerceIn(0f, 1f)
+        if (offset.value < 0f) {
             Box(
                 Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).background(c.errorContainer.copy(alpha = 0.35f + 0.65f * progress)),
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.DoNotDisturbOn, null, tint = c.onErrorContainer)
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.ui_not_interested), color = c.onErrorContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -144,8 +144,8 @@ private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable
                         onDragStart = { armed = false },
                         onDragEnd = {
                             scope.launch {
-                                if (offset.value > width * 0.4f) {
-                                    offset.animateTo(width, androidx.compose.animation.core.tween(180))
+                                if (offset.value < -width * 0.4f) {
+                                    offset.animateTo(-width, androidx.compose.animation.core.tween(180))
                                     Dismissed.hide(video, false)
                                     act(video)
                                 } else offset.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
@@ -154,8 +154,8 @@ private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable
                         onDragCancel = { scope.launch { offset.animateTo(0f) } },
                     ) { change, drag ->
                         change.consume()
-                        val next = (offset.value + drag).coerceAtLeast(0f)
-                        val past = next > width * 0.4f
+                        val next = (offset.value + drag).coerceAtMost(0f)
+                        val past = next < -width * 0.4f
                         if (past != armed) { armed = past; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
                         scope.launch { offset.snapTo(next) }
                     }
@@ -677,11 +677,21 @@ fun PullToRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () -> Unit, 
         onRefresh = onRefresh,
         state = pull,
         indicator = {
-            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
-                state = pull, isRefreshing = refreshing,
-                containerColor = c.primaryContainer, color = c.onPrimaryContainer,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
-            )
+            // The app's own loader instead of the system arrow.
+            val f = pull.distanceFraction
+            if (refreshing || f > 0f) {
+                val k = if (refreshing) 1f else f.coerceIn(0f, 1f)
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding + 8.dp)
+                        .graphicsLayer { translationY = (k - 1f) * 40.dp.toPx(); alpha = k; scaleX = 0.6f + 0.4f * k; scaleY = 0.6f + 0.4f * k }
+                        .size(44.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(c.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { MorphLoader(color = c.onPrimaryContainer, modifier = Modifier.size(26.dp)) }
+            }
         },
     ) { content() }
 }

@@ -95,14 +95,24 @@ class FullscreenSliders(context: Context) {
     private var atEnd = false
 
     /** A light tick per step of the drag (every 5% of brightness, every notch of volume) and a firmer one at either end. */
-    private fun tick(step: Int) {
-        val view = activity?.window?.decorView ?: return
-        val end = level <= 0f || level >= 1f
-        if (end && !atEnd) {
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-        } else if (!end && step != lastTick) {
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+    private val vibrator = context.getSystemService(android.os.Vibrator::class.java)
+
+    /** Straight to the vibrator: the view's own haptics are dropped when the system's touch feedback is off. */
+    private fun buzz(strong: Boolean) {
+        val v = vibrator?.takeIf { it.hasVibrator() } ?: return
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                v.vibrate(android.os.VibrationEffect.createPredefined(if (strong) android.os.VibrationEffect.EFFECT_HEAVY_CLICK else android.os.VibrationEffect.EFFECT_TICK))
+            } else {
+                v.vibrate(android.os.VibrationEffect.createOneShot(if (strong) 25L else 12L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            }
         }
+    }
+
+    private fun tick(step: Int) {
+        val end = level <= 0f || level >= 1f
+        if (end && !atEnd) buzz(true)
+        else if (!end && step != lastTick) buzz(false)
         atEnd = end
         lastTick = step
     }

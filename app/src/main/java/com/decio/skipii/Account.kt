@@ -1153,7 +1153,7 @@ object InnerTube {
         val out = mutableListOf<FeedChip>()
         fun add(title: String?, selected: Boolean, token: String?) {
             val name = title?.trim()?.ifBlank { null } ?: return
-            if (SKIPPED_CHIPS.any { it.equals(name, ignoreCase = true) }) return
+            if (SKIPPED_CHIPS.any { it.equals(name, ignoreCase = true) } || name.contains("custom", ignoreCase = true)) return
             if (out.any { it.title == name }) return
             when {
                 selected -> out += FeedChip(name, null)

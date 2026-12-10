@@ -126,7 +126,9 @@ object AppLanguage {
 }
 
 /** A string in the app's language, for code outside a composition (in one, use stringResource). */
-fun str(@StringRes id: Int, vararg args: Any): String = AppLanguage.resources.getString(id, *args)
+fun str(@StringRes id: Int, vararg args: Any): String =
+    // No arguments: not a format string ("watched past 80%" would otherwise crash).
+    if (args.isEmpty()) AppLanguage.resources.getString(id) else AppLanguage.resources.getString(id, *args)
 
 /** A plural string in the app's language; [count] picks the form (any size: see [pluralQuantity]). */
 fun plural(@PluralsRes id: Int, count: Long, vararg args: Any): String =
