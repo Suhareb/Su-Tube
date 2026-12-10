@@ -1,4 +1,4 @@
-# \# Skipii changes
+# \# Sutube changes
 
 # 
 
@@ -16,7 +16,27 @@
 
 # changes something people see or feel (faster, fewer errors); then say that.
 
-# 
+#\##1.23
+
+#
+
+## ✨ New Features
+* **Shorts Speed & Quality Controls:** Added speed (`0.5×`–`2×`) and quality (`Auto`, `1080p` down to `144p`) buttons to the full-screen Shorts bar. Each opens a compact selection card similar to the channel menu, with the bar widened to accommodate them.
+* **In-App Channel Analytics:** Tapping the analytics button in the channel view now opens an in-app bottom sheet instead of redirecting to Studio. Displays subscriber count, average and median views, total views of loaded videos, uploads per month, top-performing video, and a bar chart of recent uploads. *(Calculated from public uploads; watch time and revenue are excluded as noted in the sheet.)*
+* **Custom Loading Animation:** Replaced all circular spinners across the app (excluding pull-to-refresh) with a new morphing animation that transitions between a rotating gear and a petal flower.
+* **Swipe to Dismiss:** Swipe right on videos in the Home feed to mark them as **Not interested**. Controlled by the **Swipe to dismiss in Home** toggle in **Settings** (enabled by default).
+
+## 🚀 Improvements
+* **Brightness & Volume Haptics:** Added subtle haptic ticks while dragging brightness and volume sliders, with a firmer tactile bump at minimum and maximum endpoints.
+* **Library Card Opacity:** Extended the **Customize** panel opacity setting to apply to Library playlist cards.
+* **Theme Animations on Playback:** When **Show over the app** is disabled, the video playback screen and comments section now inherit the active theme's animations alongside its backdrop.
+
+## 🐛 Fixes
+* **Channel View Theming:** Fixed the view-channel screen rendering a flat background color instead of applying the active theme's backdrop and animations.
+
+## 📝 Behavior Notes
+* **Shorts Quality Reloading:** Changing the quality setting reloads the current Short at the selected resolution height.
+* **Swipe to Dismiss Availability:** Swipe gestures only trigger on feed cards where YouTube natively exposes the **Not interested** action (requires a signed-in feed).
 
 # \## v1.21
 
