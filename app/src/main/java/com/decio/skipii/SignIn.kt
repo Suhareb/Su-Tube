@@ -28,7 +28,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -130,7 +129,7 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 ) {
                     if (error == null) {
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
+                        MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
                         Spacer(Modifier.height(16.dp))
                         Text(stringResource(R.string.ui_finishing_sign_in), fontWeight = FontWeight.Bold)
                     } else {

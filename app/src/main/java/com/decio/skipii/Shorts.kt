@@ -46,12 +46,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -167,8 +169,8 @@ import androidx.compose.animation.core.Animatable
 internal val GlassHeight = 50.dp
 private val BackWidth = 50.dp
 private val GlassGap = 8.dp
-private val PillWidth = 236.dp
-/** The pill's four buttons spread over it minus this much at each rounded end. */
+private val PillWidth = 340.dp
+/** The pill's six buttons spread over it minus this much at each rounded end. */
 private val PillInset = 6.dp
 /** The tab bar's left end that becomes ‹ (its first slot). */
 private val BackFrom = 62.dp
@@ -343,6 +345,36 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     var commentsOpen by mutableStateOf(false)
     /** The channel button's card (Subscribe · Go to channel) is open. */
     var channelMenu by mutableStateOf(false)
+    /** The speed / quality card open over the bar ("speed", "quality"), or null. */
+    var optionMenu by mutableStateOf<String?>(null)
+    /** Playback speed of every short (until changed). */
+    var speed by androidx.compose.runtime.mutableFloatStateOf(1f)
+        private set
+    /** Short-side height the shorts load at (null: automatic). */
+    var qualityCap by mutableStateOf<Int?>(null)
+        private set
+
+    fun toggleOptions(kind: String) {
+        channelMenu = false
+        optionMenu = if (optionMenu == kind) null else kind
+    }
+
+    fun chooseSpeed(value: Float) {
+        speed = value
+        pool.forEach { it.exo.setPlaybackSpeed(value) }
+        optionMenu = null
+    }
+
+    /** Loads shorts at about [height] from now on (null: automatic) and restarts the one on screen at it. */
+    fun chooseQuality(height: Int?) {
+        qualityCap = height
+        ShortsBank.sideCap = height
+        optionMenu = null
+        val id = current?.id ?: return
+        ShortsBank.forget(id)
+        pool.firstOrNull { it.id == id }?.unprepare()
+        poke()
+    }
     /** A page (the channel) covers Shorts: the short waits, paused. */
     var covered by mutableStateOf(false)
     private var commentsFor: String? = null
@@ -1027,6 +1059,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     }
 
     fun toggleChannelMenu() {
+        optionMenu = null
         channelMenu = !channelMenu
     }
 
@@ -1193,6 +1226,7 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         urls = streamUrls
         this.banked = banked
         exo.setMediaSource(source)
+        exo.setPlaybackSpeed(state.speed)
         exo.prepare()
     }
 
@@ -1340,7 +1374,7 @@ fun ShortsScreen(
             when {
                 shorts.items.isNotEmpty() -> key(shorts.feedVersion) { ShortsPager(shorts, overlayBottom, progress) }
                 shorts.error != null && !shorts.loading -> ShortsProblem(shorts.error.orEmpty(), onRetry = shorts::refresh)
-                else -> CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+                else -> MorphLoader(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
             }
         }
         if (shorts.commentsOpen) {
@@ -1601,7 +1635,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                 Spacer(Modifier.height(6.dp))
                 Text(failure, color = Ink.copy(alpha = 0.8f), fontSize = 13.5.sp, textAlign = TextAlign.Center)
             }
-            onScreen && shorts.buffering -> CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+            onScreen && shorts.buffering -> MorphLoader(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
         val pausedAlpha by animateFloatAsState(if (onScreen && shorts.userPaused) 1f else 0f, tween(160), label = "shortPaused")
         Icon(
@@ -1936,7 +1970,18 @@ fun ShortsBar(
             }) {
                 Icon(ShareGlyph, contentDescription = null, tint = Ink, modifier = Modifier.size(23.dp).optical(Mass.share, 23.dp))
             }
-            GlassSlot(g, g.toolCenterX(3), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(3), enabled = live, description = stringResource(R.string.shorts_channel), onClick = shorts::toggleChannelMenu) {
+            GlassSlot(g, g.toolCenterX(3), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(3), enabled = live, description = "Playback speed", onClick = { shorts.toggleOptions("speed") }) {
+                if (shorts.speed != 1f) {
+                    Text(speedLabel(shorts.speed), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                } else Icon(Icons.Rounded.Speed, contentDescription = null, tint = Ink, modifier = Modifier.size(23.dp))
+            }
+            GlassSlot(g, g.toolCenterX(4), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(4), enabled = live, description = "Video quality", onClick = { shorts.toggleOptions("quality") }) {
+                val cap = shorts.qualityCap
+                if (cap != null) {
+                    Text("${cap}p", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                } else Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = Ink, modifier = Modifier.size(23.dp))
+            }
+            GlassSlot(g, g.toolCenterX(5), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(5), enabled = live, description = stringResource(R.string.shorts_channel), onClick = shorts::toggleChannelMenu) {
                 // The channel as drawn (no optical nudge: Derek, 2026-10-28), its badge + / ✓.
                 Box(Modifier.size(30.dp)) {
                     ChannelAvatar(details?.item?.avatar, details?.item?.channel.orEmpty(), size = 30)
@@ -2031,7 +2076,7 @@ private class GlassGeometry(val w: Float, val h: Float, density: Density) {
 
     val centerY get() = h - h2 / 2f
     val backCenterX get() = x0 + cw / 2f
-    val slotWidth get() = (pw - 2 * inset) / 4f
+    val slotWidth get() = (pw - 2 * inset) / 6f
     fun toolCenterX(k: Int) = pillLeft + inset + (k + 0.5f) * slotWidth
 
     fun split(p: Float) = decel(ramp(p, 0.04f, 0.66f))
@@ -2243,6 +2288,90 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
 }
 
 private val MenuWidth = 228.dp
+
+private fun speedLabel(v: Float) = (if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString().trimEnd('0')) + "×"
+
+/** The speed / quality card, the channel menu's frosted twin, opened from the bar's ⏩ and HD buttons. */
+@Composable
+fun ShortsOptionMenu(shorts: ShortsState, bottom: Dp) {
+    val reduced = rememberReducedMotion()
+    val kind = shorts.optionMenu
+    val open = kind != null
+    val shown by animateFloatAsState(
+        if (open) 1f else 0f,
+        if (reduced) tween(0) else if (open) androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 700f) else tween(140),
+        label = "optionMenu",
+    )
+    if (!open && shown <= 0f) return
+    // Keeps its list while it fades out.
+    var last by remember { mutableStateOf(kind ?: "speed") }
+    if (kind != null) last = kind
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (open) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false).consume()
+                        shorts.optionMenu = null
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                },
+            )
+        }
+        val slot = minOf(maxWidth - 32.dp, NavWidth)
+        val group = BackWidth + GlassGap + minOf(PillWidth, slot - BackWidth - GlassGap)
+        val end = (maxWidth - group) / 2
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        Column(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = end, bottom = bottom)
+                .width(MenuWidth)
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .graphicsLayer {
+                    alpha = shown.coerceIn(0f, 1f)
+                    val k = 0.82f + 0.18f * shown
+                    scaleX = k
+                    scaleY = k
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.7f, 1.15f)
+                }
+                .drawBehind {
+                    val r = with(density) { 24.dp.toPx() }
+                    val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(r))) }
+                    drawFrost(shape, shorts.framesUnder(origin, size), origin, 1f, MenuTint)
+                }
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                .padding(vertical = 8.dp),
+        ) {
+            Text(
+                if (last == "speed") "Playback speed" else "Video quality",
+                color = Ink.copy(alpha = 0.7f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 4.dp),
+            )
+            if (last == "speed") {
+                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
+                    val on = shorts.speed == v
+                    MenuRow(
+                        icon = Icons.Rounded.Speed, label = if (v == 1f) "Normal" else speedLabel(v), enabled = open,
+                        trailing = if (on) { { Icon(Icons.Rounded.Check, null, tint = Ink, modifier = Modifier.size(20.dp)) } } else null,
+                    ) { shorts.chooseSpeed(v) }
+                }
+            } else {
+                listOf<Int?>(null, 1080, 720, 480, 360, 144).forEach { h ->
+                    val on = shorts.qualityCap == h
+                    MenuRow(
+                        icon = Icons.Rounded.HighQuality, label = if (h == null) "Auto" else "${h}p", enabled = open,
+                        trailing = if (on) { { Icon(Icons.Rounded.Check, null, tint = Ink, modifier = Modifier.size(20.dp)) } } else null,
+                    ) { shorts.chooseQuality(h) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun MenuRow(icon: ImageVector, label: String, enabled: Boolean, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {

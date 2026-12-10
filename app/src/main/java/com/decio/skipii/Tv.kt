@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Toc
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -205,7 +204,7 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
             return@Box
         }
         if (!shown && (state.isBuffering || state.hidesStaleVideo || (state.loading && state.details == null))) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.align(Alignment.Center).size(48.dp))
+            MorphLoader(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.align(Alignment.Center).size(48.dp))
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
         // A segment set to Ask, controls hidden: OK skips it (as a TV app's Skip ad does).
@@ -571,7 +570,7 @@ private fun TvPlayKey(state: PlayerState, enabled: Boolean, modifier: Modifier) 
         contentAlignment = Alignment.Center,
     ) {
         if (state.isBuffering || (state.loading && state.details == null)) {
-            CircularProgressIndicator(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+            MorphLoader(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
         } else {
             Icon(
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

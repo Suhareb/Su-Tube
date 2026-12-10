@@ -80,7 +80,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -138,7 +137,7 @@ fun HomeScreen(
     ) { top ->
         if (signedIn) {
             val home = lib.home
-            FeedList(home, contentPadding.withTop(top), onOpen, filter = { !WatchedFilter.hides(it) }, header = {
+            FeedList(home, contentPadding.withTop(top), onOpen, filter = { !WatchedFilter.hides(it) }, swipeAway = true, header = {
                 // Always present (empty until YouTube sends chips) so their arrival never shifts the list.
                 item(key = "chips") { if (home.chips.isNotEmpty()) HomeChips(home.chips, home.chip, home::selectChip) }
                 // A chip whose page held no videos: say so, never a blank page.
@@ -523,7 +522,7 @@ fun LibraryScreen(
                         // Composed as it comes into view: the cue for the next page (a search keeps reading on until it finds matches).
                         LaunchedEffect(lib.history.videos.size) { lib.history.loadMore() }
                         Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                            MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                         }
                     }
                 } else {
@@ -537,7 +536,7 @@ fun LibraryScreen(
                                 items(history.take(20), key = { "h-" + it.id }) { video -> HistoryCard(video) { openHistory(video) } }
                             }
                             lib.history.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                                MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                             }
                             else -> Text(
                                 lib.history.error ?: stringResource(R.string.ui_history_empty),
@@ -837,7 +836,7 @@ private fun LibraryVideoRow(feed: FeedState, keyPrefix: String, onOpen: (VideoIt
             items(videos.distinctBy { it.id }.take(20), key = { keyPrefix + "-" + it.id }) { video -> HistoryCard(video) { onOpen(video) } }
         }
         feed.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+            MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
         }
         else -> Text(
             feed.error ?: stringResource(R.string.ui_row_empty),
@@ -915,7 +914,7 @@ private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () 
         modifier = modifier
             .pressable(pressedScale = 0.97f, onClick = onClick)
             .clip(shape)
-            .background(c.surfaceContainerLow)
+            .background(c.surfaceContainerLow.panel())
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1305,7 +1304,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                         onSearch = { state.query = it; submit() },
                     )
                     state.loading && state.results.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
+                        MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
                     }
                     state.error != null -> EmptyState(
                         icon = Icons.Rounded.CloudOff,
@@ -1339,7 +1338,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                             if (state.next != null) item(key = "searchMore") {
                                 LaunchedEffect(state.results.size + state.posts.size, state.next) { state.loadMore() }
                                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                                    MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                                 }
                             }
                         }

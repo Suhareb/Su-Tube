@@ -44,7 +44,6 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -378,6 +377,8 @@ fun ChannelScreen(
     // list keeps its place by the item under the header's edge, which the new content replaces (a
     // spinner, then the sort chips, then videos), so the tabs are held there until a finger scrolls.
     var holdTabs by remember { mutableStateOf(false) }
+    var showAnalytics by remember { mutableStateOf(false) }
+    if (showAnalytics) ChannelAnalytics(state) { showAnalytics = false }
     LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) holdTabs = false } }
     LaunchedEffect(holdTabs, current, shownCount, state.videos.chips.size, state.videos.chip) {
         if (holdTabs) list.scrollToItem(1, (topPx - statusPx).roundToInt())
@@ -390,7 +391,7 @@ fun ChannelScreen(
     }
     val tabLabels = tabs.map { tabLabel(it) }
 
-    Box(Modifier.fillMaxSize().background(c.surface)) {
+    Box(Modifier.fillMaxSize().pageBackground(c.surface, Look.section, effects = !Look.cfg.effectsOver)) {
     CollapsingHeaderLayout(
         header = {
         Row(
@@ -409,13 +410,7 @@ fun ChannelScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
                 Spacer(Modifier.width(8.dp))
                 CircleAction(Icons.Rounded.BarChart, stringResource(R.string.ui_channel_analytics)) {
-                    val id = state.details?.id ?: return@CircleAction
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://studio.youtube.com/channel/$id/analytics"))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
+                    showAnalytics = true
                 }
                 Spacer(Modifier.width(8.dp))
                 CircleAction(
@@ -450,7 +445,7 @@ fun ChannelScreen(
                 action = { PillButton(stringResource(R.string.ui_try_again), state::load) },
             ) }
             d == null -> Box(Modifier.fillMaxWidth().padding(top = top + 60.dp), Alignment.Center) {
-                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
+                MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
             }
             else -> LazyColumn(state = list, contentPadding = contentPadding.withTop(top)) {
                 if (state.searchOpen) {
@@ -584,7 +579,7 @@ private fun LazyListScope.feedTail(more: Boolean, error: String?, retry: () -> U
         }
         more -> item {
             Box((if (alone) Modifier.fillParentMaxHeight() else Modifier).fillMaxWidth().padding(28.dp), Alignment.TopCenter) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
             }
         }
     }

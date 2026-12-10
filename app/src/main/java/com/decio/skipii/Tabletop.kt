@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,7 +93,7 @@ fun TabletopPlayer(player: PlayerState, foldTop: Dp, foldBottom: Dp) {
                 }
                 CaptionLayer(player, bottom = 10.dp)
             }
-            if (player.isBuffering) CircularProgressIndicator(color = DeckInk, strokeWidth = 4.dp, modifier = Modifier.size(40.dp))
+            if (player.isBuffering) MorphLoader(color = DeckInk, strokeWidth = 4.dp, modifier = Modifier.size(40.dp))
         }
         // Bottom half: the deck.
         Column(

@@ -72,7 +72,6 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -441,7 +440,7 @@ fun VideoContent(
         val enabled = controlsVisible && interactive
         // With the controls hidden, loading still shows: a small spinner in the middle.
         if (!controlsVisible && (state.isBuffering || state.hidesStaleVideo || (state.loading && state.details == null))) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+            MorphLoader(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
         // Waiting out a bot check (BotCheck): the spinner says why this is taking a while.
         val botWait by animateFloatAsState(
@@ -886,7 +885,7 @@ private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled:
         contentAlignment = Alignment.Center,
     ) {
         if (buffering) {
-            CircularProgressIndicator(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.4f))
+            MorphLoader(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.4f))
         } else {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -1854,7 +1853,7 @@ fun MorphPlayButton(
         contentAlignment = Alignment.Center,
     ) {
         if (buffering) {
-            CircularProgressIndicator(color = content, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.42f))
+            MorphLoader(color = content, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.42f))
         } else {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

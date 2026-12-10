@@ -114,9 +114,12 @@ object ShortsBank {
      * [BankShortSide] by the short side (lower if pinned lower), M4A audio, each with its manifest.
      * One fixed quality: an adaptive switch mid-short briefly stalled playback (2026-10-29).
      */
+    /** The Shorts bar's quality pick (short-side height); null: automatic. */
+    @Volatile var sideCap: Int? = null
+
     fun tracks(info: StreamInfo): Pair<Track, Track>? {
         val durationSec = info.duration.takeIf { it > 0 } ?: return null
-        val side = minOf(BankShortSide, QualityPreference.height ?: BankShortSide)
+        val side = sideCap ?: minOf(BankShortSide, QualityPreference.height ?: BankShortSide)
         fun shortSide(w: Int, h: Int) = if (w > 0) minOf(w, h) else h
         val videos = info.videoOnlyStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.itagItem != null && it.height > 0 }
         val family = videos.filter { it.codec?.startsWith("avc") == true }.ifEmpty { videos.filter { it.format == MediaFormat.WEBM } }.ifEmpty { videos }

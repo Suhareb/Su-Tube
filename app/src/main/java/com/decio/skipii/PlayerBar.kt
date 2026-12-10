@@ -79,7 +79,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -1184,7 +1183,7 @@ private fun BarCaptionsList(bar: PlayerBarState, player: PlayerState, gate: () -
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            if (option.busy) CircularProgressIndicator(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            if (option.busy) MorphLoader(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             else Icon(
                                 Icons.Rounded.Check, if (selected) stringResource(R.string.bar_selected) else null, tint = c.onPrimary,
                                 modifier = Modifier.size(20.dp).graphicsLayer { alpha = if (selected) 1f else 0f },

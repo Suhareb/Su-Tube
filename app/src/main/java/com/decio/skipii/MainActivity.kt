@@ -558,6 +558,7 @@ fun SkipiiApp() {
     SideEffect { shorts.cover(immersive && openChannel != null) }
     SideEffect { Account.beforeSwitch = { player.close() } }
     BackHandler(enabled = immersive && shorts.channelMenu) { shorts.channelMenu = false }
+    BackHandler(enabled = immersive && shorts.optionMenu != null) { shorts.optionMenu = null }
 
     // The floating mini-player's resting place: which side, and how far down (a share of the window's
     // height; negative = the default spot, just above the tab bar). The drag offsets are the live finger.
@@ -661,6 +662,7 @@ fun SkipiiApp() {
             LocalPlaybackPosition provides { player.positionMs },
             LocalPlaylistRemove provides { playlist, video, done -> player.removeFromPlaylist(playlist, video, done) },
             LocalPlayAll provides { videos, shuffle -> player.playAll(videos, shuffle) },
+            LocalNotInterested provides { video -> player.notInterested(video) },
             LocalQueueAdd provides { video -> player.addToQueue(video) },
             LocalQueuePosition provides { id -> player.queue.indexOfFirst { it.id == id } + 1 },
             LocalWindowLayout provides windowLayout,
@@ -985,6 +987,7 @@ fun SkipiiApp() {
             }
 
             if (shortsShown) ShortsChannelMenu(shorts, bottom = stackBottom + GlassHeight + 10.dp, onChannel = ::showChannel)
+            if (shortsShown) ShortsOptionMenu(shorts, bottom = stackBottom + GlassHeight + 10.dp)
         }
 
         if (showFullscreen) FullscreenPlayer(player, onExit = { orientation.exitFullscreen() })

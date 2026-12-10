@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -273,7 +272,7 @@ private fun InboxSheet(onDismiss: () -> Unit) {
                 item { Spacer(Modifier.height(28.dp)) }
             }
             Inbox.loading -> Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
-                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(30.dp))
+                MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(30.dp))
             }
             else -> Text(
                 Inbox.error ?: stringResource(R.string.inbox_empty),

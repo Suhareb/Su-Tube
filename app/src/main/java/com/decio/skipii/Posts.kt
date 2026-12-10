@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ThumbUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -333,7 +332,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.postsItems(onOpen: (VideoItem
     if (PostsFeed.loading) {
         item(key = "loading") {
             Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
             }
         }
     } else if (shown.isEmpty()) {

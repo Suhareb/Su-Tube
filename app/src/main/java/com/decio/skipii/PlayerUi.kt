@@ -55,7 +55,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -228,6 +227,7 @@ fun PlayerScreen(
                     if (k > 0f) {
                         drawLook("video", Look.cfg, Look.image, size)
                         drawRect(pageColor.copy(alpha = Look.cfg.panelOpacity * k))
+                        if (!Look.cfg.effectsOver && Look.anyEffect()) drawEffects(Look.cfg, null)
                     }
                 }
             }
@@ -367,7 +367,7 @@ fun PlayerScreen(
                     } else if (state.loading) {
                         item(key = "loading") {
                             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {
-                                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                                MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
                             }
                         }
                     }
@@ -510,7 +510,7 @@ private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, co
         }
         if (related.isEmpty() && state.loading) item(key = "loading") {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {
-                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
             }
         }
     }

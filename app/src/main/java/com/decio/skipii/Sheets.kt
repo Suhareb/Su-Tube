@@ -96,7 +96,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -210,7 +209,7 @@ fun SaveToPlaylistSheet(player: PlayerState, video: VideoItem, maxHeight: Dp) {
                     PillButton(stringResource(R.string.ui_try_again), { player.openPlaylists(video) })
                 }
                 choices == null -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                    MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                 }
                 else -> {
                     choices.forEach { choice ->

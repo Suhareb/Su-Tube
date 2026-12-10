@@ -1,5 +1,7 @@
 package com.decio.skipii
 
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Forum
 import android.Manifest
@@ -1794,6 +1796,13 @@ private fun AppearancePage() {
             "home_fresh", shape, stringResource(R.string.ui_home_fresh_title), stringResource(R.string.ui_home_fresh_line),
             HomeFeed.deepRefresh, icon = Icons.Rounded.Refresh,
         ) { HomeFeed.choose(it) }
+    }
+    Spacer(Modifier.height(14.dp))
+    Joined(1) { _, shape ->
+        SwitchSetting(
+            "swipe_not_interested", shape, stringResource(R.string.ui_swipe_ni_title), stringResource(R.string.ui_swipe_ni_line),
+            SwipeNotInterested.enabled, icon = Icons.Rounded.DoNotDisturbOn,
+        ) { SwipeNotInterested.choose(it) }
     }
 }
 

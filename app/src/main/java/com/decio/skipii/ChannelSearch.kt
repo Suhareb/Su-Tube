@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +64,7 @@ fun LazyListScope.channelSearchItems(
         }
         state.searchLoading && state.searchVideos.isEmpty() && state.searchPosts.isEmpty() -> item(key = "chSearchSpin") {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
             }
         }
         state.searchError != null -> item(key = "chSearchError") {
@@ -87,7 +86,7 @@ fun LazyListScope.channelSearchItems(
             if (state.searchHasMore) item(key = "chSearchMore") {
                 LaunchedEffect(state.searchVideos.size + state.searchPosts.size) { state.loadMoreSearch() }
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                    MorphLoader(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
                 }
             }
         }

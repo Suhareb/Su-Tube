@@ -62,6 +62,8 @@
     <string name="api_giphy_line" translatable="false">Adds a GIF button to the comment box. Get a free key at developers.giphy.com. GIFs post as a link, and show as animated pictures in comments here.</string>
     <string name="api_key_hint" translatable="false">Paste key</string>
     <string name="ui_channel_analytics" translatable="false">Channel analytics</string>
+    <string name="ui_swipe_ni_title" translatable="false">Swipe to dismiss in Home</string>
+    <string name="ui_swipe_ni_line" translatable="false">Swipe a video to the right in the Home feed to mark it Not interested.</string>
     <string name="player_removed_watch_later" translatable="false">Removed from Watch later</string>
     <string name="player_remove_watch_later" translatable="false">Remove from Watch later</string>
     <string name="settings_customize" translatable="false">Customize</string>

@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -476,7 +475,7 @@ fun TranscriptPanel(state: PlayerState, partialTop: Dp, onClose: () -> Unit) {
                 cap.tracks.isEmpty() -> TranscriptNote(stringResource(R.string.captions_no_transcript))
                 cues == null && cap.error != null -> TranscriptNote(cap.error.orEmpty())
                 cues == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.TopCenter) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                    MorphLoader(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
                 }
                 cues.isEmpty() -> TranscriptNote(stringResource(R.string.captions_no_lines))
                 else -> TranscriptList(state, cues, query.trim()) { query = "" }

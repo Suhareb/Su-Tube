@@ -1,5 +1,18 @@
 package com.decio.skipii
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
+
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +93,77 @@ object RecentWatched {
  * watched past 80%; the second hides everything with any watching on it. Progress is what this phone knows,
  * else what YouTube reports for the account.
  */
+/** Home's swipe-right "Not interested" (a switch in Settings; on by default). */
+object SwipeNotInterested {
+    internal var prefs: android.content.SharedPreferences? = null
+    var enabled by mutableStateOf(true)
+        internal set
+
+    fun choose(on: Boolean) {
+        enabled = on
+        prefs?.edit()?.putBoolean("swipe_not_interested", on)?.apply()
+    }
+}
+
+/** Runs "Not interested" for a card (provided by the shell, which owns the player's account calls). */
+val LocalNotInterested = androidx.compose.runtime.staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
+
+/** A card that slides away to the right into "Not interested" (only where YouTube sent that action for the card). */
+@Composable
+private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    val act = LocalNotInterested.current
+    if (!SwipeNotInterested.enabled || video.feedback?.notInterested == null) {
+        content(modifier)
+        return
+    }
+    val c = MaterialTheme.colorScheme
+    val offset = remember(video.id) { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var width by remember { mutableStateOf(1f) }
+    var armed by remember(video.id) { mutableStateOf(false) }
+    Box(modifier.onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }) {
+        val progress = (offset.value / (width * 0.4f)).coerceIn(0f, 1f)
+        if (offset.value > 0f) {
+            Box(
+                Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).background(c.errorContainer.copy(alpha = 0.35f + 0.65f * progress)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.DoNotDisturbOn, null, tint = c.onErrorContainer)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.ui_not_interested), color = c.onErrorContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+        content(
+            Modifier
+                .graphicsLayer { translationX = offset.value; alpha = 1f - 0.4f * progress }
+                .pointerInput(video.id) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { armed = false },
+                        onDragEnd = {
+                            scope.launch {
+                                if (offset.value > width * 0.4f) {
+                                    offset.animateTo(width, androidx.compose.animation.core.tween(180))
+                                    Dismissed.hide(video, false)
+                                    act(video)
+                                } else offset.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                    ) { change, drag ->
+                        change.consume()
+                        val next = (offset.value + drag).coerceAtLeast(0f)
+                        val past = next > width * 0.4f
+                        if (past != armed) { armed = past; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
+                        scope.launch { offset.snapTo(next) }
+                    }
+                },
+        )
+    }
+}
+
 object WatchedFilter {
     private var prefs: android.content.SharedPreferences? = null
     var hideMostlyWatched by mutableStateOf(true)
@@ -92,6 +175,8 @@ object WatchedFilter {
         val p = context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).also { prefs = it }
         hideMostlyWatched = p.getBoolean("hide_mostly_watched", true)
         hideAllWatched = p.getBoolean("hide_all_watched", false)
+        SwipeNotInterested.enabled = p.getBoolean("swipe_not_interested", true)
+        SwipeNotInterested.prefs = p
     }
 
     fun chooseMostly(on: Boolean) {
@@ -463,11 +548,18 @@ fun LazyListScope.videoCards(
     extra: (@Composable (Modifier) -> Unit)? = null,
     /** Given to the first card, so a TV remote can be put there (fresh search results). */
     firstFocus: FocusRequester? = null,
+    /** Cards can be swiped right into "Not interested" (Home). */
+    swipeAway: Boolean = false,
 ) {
     val videos = videos.filterNot(Dismissed::hides)
+    @Composable
+    fun Card(video: VideoItem, modifier: Modifier) {
+        if (swipeAway) SwipeAway(video, modifier) { m -> VideoCard(video, onClick = { onOpen(video) }, modifier = m) }
+        else VideoCard(video, onClick = { onOpen(video) }, modifier = modifier)
+    }
     fun Modifier.first(video: VideoItem) = if (firstFocus != null && video === videos.firstOrNull()) focusRequester(firstFocus) else this
     if (columns <= 1) {
-        items(videos, key = { it.id }) { video -> VideoCard(video, onClick = { onOpen(video) }, modifier = Modifier.first(video)) }
+        items(videos, key = { it.id }) { video -> Card(video, Modifier.first(video)) }
         return
     }
     val cells: List<Any> = if (extra != null && videos.isNotEmpty()) videos.take(1) + ExtraCell + videos.drop(1) else videos
@@ -475,7 +567,7 @@ fun LazyListScope.videoCards(
     items(cells.chunked(columns), key = { row -> "row-" + (row.first() as VideoItem).id }) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp)) {
             row.forEach { cell ->
-                if (cell is VideoItem) VideoCard(cell, onClick = { onOpen(cell) }, modifier = Modifier.weight(1f).first(cell))
+                if (cell is VideoItem) Card(cell, Modifier.weight(1f).first(cell))
                 else extra?.invoke(Modifier.weight(1f))
             }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -522,6 +614,8 @@ fun FeedList(
     filter: ((VideoItem) -> Boolean)? = null,
     /** Set: the videos are shorts, shown as the Shorts tab's grid, and a tap opens Shorts at that one. */
     shortsOpen: ((List<VideoItem>, Int) -> Unit)? = null,
+    /** Cards swipe right into "Not interested" (Home). */
+    swipeAway: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val list = rememberScrollToTop(scrollToTop)
@@ -539,7 +633,7 @@ fun FeedList(
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(state = list, contentPadding = contentPadding) {
         header()
-        if (shortsOpen != null) shortTiles(shown) { i -> shortsOpen(shown, i) } else videoCards(shown, columns, onOpen, extra = gridExtra)
+        if (shortsOpen != null) shortTiles(shown) { i -> shortsOpen(shown, i) } else videoCards(shown, columns, onOpen, extra = gridExtra, swipeAway = swipeAway)
         if (filter != null && shown.isEmpty() && feed.videos.isNotEmpty() && !feed.hasMore && !feed.loading) item {
             Text(
                 stringResource(R.string.ui_filter_no_match),
@@ -560,7 +654,7 @@ fun FeedList(
             }
             feed.loading || feed.hasMore -> item {
                 Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                    MorphLoader(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
                 }
             }
         }

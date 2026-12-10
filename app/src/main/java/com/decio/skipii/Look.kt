@@ -610,6 +610,15 @@ fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = 
                 translate(-origin.x, -origin.y) { drawLook(section ?: Look.section, Look.cfg, Look.image, win) }
             }
             drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
+            // With the effects set to sit behind the app, the panels show them too (they'd otherwise hide them).
+            if (!Look.cfg.effectsOver && Look.anyEffect() && win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                translate(-origin.x, -origin.y) {
+                    val old = drawContext.size
+                    drawContext.size = win
+                    drawEffects(Look.cfg, null)
+                    drawContext.size = old
+                }
+            }
         }
     }
 }

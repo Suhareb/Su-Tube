@@ -91,6 +91,22 @@ class FullscreenSliders(context: Context) {
     var shown by mutableStateOf<Kind?>(null)
         private set
 
+    private var lastTick = -1
+    private var atEnd = false
+
+    /** A light tick per step of the drag (every 5% of brightness, every notch of volume) and a firmer one at either end. */
+    private fun tick(step: Int) {
+        val view = activity?.window?.decorView ?: return
+        val end = level <= 0f || level >= 1f
+        if (end && !atEnd) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        } else if (!end && step != lastTick) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        }
+        atEnd = end
+        lastTick = step
+    }
+
     fun begin(kind: Kind): Boolean {
         if (kind == Kind.Volume && (audio == null || audio.isVolumeFixed)) return false
         level = when (kind) {
@@ -99,6 +115,8 @@ class FullscreenSliders(context: Context) {
         }
         active = kind
         shown = kind
+        lastTick = if (kind == Kind.Volume) (level * maxVolume).roundToInt() else (level * 20).toInt()
+        atEnd = level <= 0f || level >= 1f
         touchedAt = System.nanoTime()
         return true
     }
@@ -108,6 +126,7 @@ class FullscreenSliders(context: Context) {
         val kind = active ?: return
         level = (level + fraction).coerceIn(0f, 1f)
         touchedAt = System.nanoTime()
+        tick(if (kind == Kind.Volume) (level * maxVolume).roundToInt() else (level * 20).toInt())
         when (kind) {
             Kind.Brightness -> setBrightness(level)
             // Whole steps only; the level itself stays fractional so slow drags still get there.
