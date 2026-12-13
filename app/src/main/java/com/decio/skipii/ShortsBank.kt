@@ -73,6 +73,7 @@ object ShortsBank {
         runCatching {
             cache = SimpleCache(File(context.cacheDir, "shorts-bank"), NoOpCacheEvictor(), StandaloneDatabaseProvider(context))
         }.onFailure { Log.w("Skipii", "shorts bank: no media cache", it) }
+        initDub(context)
         indexFile = File(context.filesDir, "shorts_bank.json")
         load()
         Log.i("Skipii", "shorts bank: ${entries.size} shorts ready from last time")
@@ -114,6 +115,24 @@ object ShortsBank {
      * [BankShortSide] by the short side (lower if pinned lower), M4A audio, each with its manifest.
      * One fixed quality: an adaptive switch mid-short briefly stalled playback (2026-10-29).
      */
+    // ── Dubbing: Shorts in the app's audio language when YouTube has a dub of them ──
+    private var dubPrefs: android.content.SharedPreferences? = null
+    @Volatile var dubEnabled = false
+        private set
+
+    fun initDub(context: Context) {
+        dubPrefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+        dubEnabled = dubPrefs?.getBoolean("shorts_dub", false) ?: false
+    }
+
+    fun chooseDub(on: Boolean) {
+        dubEnabled = on
+        dubPrefs?.edit()?.putBoolean("shorts_dub", on)?.apply()
+    }
+
+    /** The language dubs are wanted in: Settings › Audio track's, else the phone's. */
+    fun dubLanguage(): String = AudioTracks.language.ifBlank { java.util.Locale.getDefault().toLanguageTag() }
+
     /** The Shorts bar's quality pick (short-side height); null: automatic. */
     @Volatile var sideCap: Int? = null
 
@@ -126,7 +145,8 @@ object ShortsBank {
         val video = (family.filter { shortSide(it.width, it.height) <= side }.ifEmpty { family })
             .maxWithOrNull(compareBy({ if (shortSide(it.width, it.height) <= side) shortSide(it.width, it.height) else -shortSide(it.width, it.height) }, { it.fps }))
             ?: return null
-        val audio = StreamSelection.pick(info).audio?.takeIf { it.itagItem != null } ?: return null
+        val audio = (if (dubEnabled) AudioTracks.dubStream(info, dubLanguage())?.takeIf { it.itagItem != null } else null)
+            ?: StreamSelection.pick(info).audio?.takeIf { it.itagItem != null } ?: return null
         fun track(s: org.schabi.newpipe.extractor.stream.Stream): Track? = runCatching {
             val itag = s.itagItem!!
             val xml = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(s.content, itag, durationSec)

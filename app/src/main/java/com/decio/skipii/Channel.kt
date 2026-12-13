@@ -332,8 +332,27 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
 private const val ProfileKey = "header"
 private const val TabsKey = "tabs"
 
+/** A channel's page, coloured from its own profile picture and banner (unless Customize's colours are on). */
 @Composable
 fun ChannelScreen(
+    state: ChannelState,
+    contentPadding: PaddingValues,
+    onBack: () -> Unit,
+    onOpen: (VideoItem) -> Unit,
+    onOpenShorts: (ShortsList) -> Unit,
+    onOpenPlaylist: (PlaylistRef) -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val accent = rememberChannelAccent(state.details)
+    val base = MaterialTheme.colorScheme
+    val scheme = if (accent != null && !Look.cfg.enabled) base.withChannel(accent) else base
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        ChannelScreenBody(state, contentPadding, onBack, onOpen, onOpenShorts, onOpenPlaylist, onMessage)
+    }
+}
+
+@Composable
+private fun ChannelScreenBody(
     state: ChannelState,
     contentPadding: PaddingValues,
     onBack: () -> Unit,

@@ -598,6 +598,16 @@ private fun FrontPage(player: PlayerState, entered: Boolean, selected: SettingsP
         CategoryTiles(listOf(SettingsPage.Notifications, SettingsPage.About), selected, onOpen)
     }
     DeveloperCard(player, Modifier.padding(top = 24.dp).riseIn(entered, 7))
+    var reporting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.padding(top = 24.dp, bottom = 12.dp).riseIn(entered, 8)) {
+        Joined(1) { _, shape ->
+            LinkSetting(
+                "report", shape, Icons.Rounded.BugReport, "Report a bug or request a feature",
+                "Write it here; it opens your email app, ready to send to the developer.",
+            ) { reporting = true }
+        }
+    }
+    if (reporting) FeedbackDialog { reporting = false }
 }
 
 /** Ledgii's account card: primary container, the avatar, who's signed in, a chevron into Account. */

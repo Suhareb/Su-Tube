@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -169,8 +170,8 @@ import androidx.compose.animation.core.Animatable
 internal val GlassHeight = 50.dp
 private val BackWidth = 50.dp
 private val GlassGap = 8.dp
-private val PillWidth = 340.dp
-/** The pill's six buttons spread over it minus this much at each rounded end. */
+private val PillWidth = 392.dp
+/** The pill's seven buttons spread over it minus this much at each rounded end. */
 private val PillInset = 6.dp
 /** The tab bar's left end that becomes ‹ (its first slot). */
 private val BackFrom = 62.dp
@@ -357,6 +358,20 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     fun toggleOptions(kind: String) {
         channelMenu = false
         optionMenu = if (optionMenu == kind) null else kind
+    }
+
+    /** Shorts play dubbed in the language (where YouTube has such a track); remembered for every short. */
+    var dub by mutableStateOf(ShortsBank.dubEnabled)
+        private set
+
+    fun chooseDub(on: Boolean) {
+        dub = on
+        ShortsBank.chooseDub(on)
+        optionMenu = null
+        val id = current?.id ?: return
+        ShortsBank.forget(id)
+        pool.firstOrNull { it.id == id }?.unprepare()
+        poke()
     }
 
     fun chooseSpeed(value: Float) {
@@ -1981,7 +1996,10 @@ fun ShortsBar(
                     Text("${cap}p", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
                 } else Icon(Icons.Rounded.HighQuality, contentDescription = null, tint = Ink, modifier = Modifier.size(23.dp))
             }
-            GlassSlot(g, g.toolCenterX(5), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(5), enabled = live, description = stringResource(R.string.shorts_channel), onClick = shorts::toggleChannelMenu) {
+            GlassSlot(g, g.toolCenterX(5), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(5), enabled = live, description = "Dub audio", onClick = { shorts.toggleOptions("dub") }) {
+                Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = Ink.copy(alpha = if (shorts.dub) 1f else 0.55f), modifier = Modifier.size(23.dp))
+            }
+            GlassSlot(g, g.toolCenterX(6), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(6), enabled = live, description = stringResource(R.string.shorts_channel), onClick = shorts::toggleChannelMenu) {
                 // The channel as drawn (no optical nudge: Derek, 2026-10-28), its badge + / ✓.
                 Box(Modifier.size(30.dp)) {
                     ChannelAvatar(details?.item?.avatar, details?.item?.channel.orEmpty(), size = 30)
@@ -2076,7 +2094,7 @@ private class GlassGeometry(val w: Float, val h: Float, density: Density) {
 
     val centerY get() = h - h2 / 2f
     val backCenterX get() = x0 + cw / 2f
-    val slotWidth get() = (pw - 2 * inset) / 6f
+    val slotWidth get() = (pw - 2 * inset) / 7f
     fun toolCenterX(k: Int) = pillLeft + inset + (k + 0.5f) * slotWidth
 
     fun split(p: Float) = decel(ramp(p, 0.04f, 0.66f))
@@ -2348,11 +2366,24 @@ fun ShortsOptionMenu(shorts: ShortsState, bottom: Dp) {
                 .padding(vertical = 8.dp),
         ) {
             Text(
-                if (last == "speed") "Playback speed" else "Video quality",
+                when (last) { "speed" -> "Playback speed"; "dub" -> "Audio"; else -> "Video quality" },
                 color = Ink.copy(alpha = 0.7f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 4.dp),
             )
-            if (last == "speed") {
+            if (last == "dub") {
+                val name = java.util.Locale.forLanguageTag(ShortsBank.dubLanguage()).getDisplayLanguage(java.util.Locale.getDefault())
+                listOf(false to "Original audio", true to "Dubbed ($name)").forEach { (on, label) ->
+                    MenuRow(
+                        icon = Icons.Rounded.RecordVoiceOver, label = label, enabled = open,
+                        trailing = if (shorts.dub == on) { { Icon(Icons.Rounded.Check, null, tint = Ink, modifier = Modifier.size(20.dp)) } } else null,
+                    ) { shorts.chooseDub(on) }
+                }
+                Text(
+                    "Used on every short that has a dubbed track; the rest play as made.",
+                    color = Ink.copy(alpha = 0.55f), fontSize = 11.5.sp,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 6.dp),
+                )
+            } else if (last == "speed") {
                 listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
                     val on = shorts.speed == v
                     MenuRow(

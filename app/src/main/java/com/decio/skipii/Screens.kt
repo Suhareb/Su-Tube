@@ -193,11 +193,16 @@ fun SubscriptionsScreen(
         stringResource(R.string.subs_filter_long), stringResource(R.string.subs_filter_posts),
     )
     val openChannel = LocalChannelOpener.current
+    var catchUp by remember { mutableStateOf(false) }
+    if (catchUp) CatchUpDialog(lib) { catchUp = false }
     CollapsingHeaderLayout(
         resetKey = Triple(scrollToTop, lib.subscriptions.generation, kind),
         header = {
             Column {
-                ScreenHeader(title = stringResource(R.string.ui_subscriptions_title)) { AccountAction(onAccount) }
+                ScreenHeader(title = stringResource(R.string.ui_subscriptions_title)) {
+                    if (signedIn) PillButton("Catch up", { catchUp = true }, Icons.Rounded.History)
+                    AccountAction(onAccount)
+                }
                 if (signedIn) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),

@@ -124,6 +124,16 @@ object AudioTracks {
         return all.firstOrNull { it.kind == AudioKind.Original } ?: all.firstOrNull { it.kind != AudioKind.Descriptive } ?: all.first()
     }
 
+    /** A dubbed track (the creator's, else YouTube's auto-dub) in [tag]'s language, its best stream; null when the video has none. */
+    fun dubStream(info: StreamInfo, tag: String): AudioStream? {
+        val want = tag.substringBefore('-')
+        val inLanguage = tracks(info).filter { it.language.substringBefore('-').equals(want, ignoreCase = true) }
+        val track = inLanguage.firstOrNull { it.kind == AudioKind.Dubbed } ?: inLanguage.firstOrNull { it.kind == AudioKind.AutoDubbed } ?: return null
+        return track.streams.sortedWith(
+            compareBy<AudioStream> { if (it.format == MediaFormat.M4A) 0 else 1 }.thenByDescending { it.averageBitrate },
+        ).firstOrNull()
+    }
+
     /** The stream to play for [info]: the chosen track's best (M4A first, then the highest bitrate). */
     fun pickStream(info: StreamInfo): AudioStream? {
         val pool = chosenTrack(info)?.streams ?: usable(info)
