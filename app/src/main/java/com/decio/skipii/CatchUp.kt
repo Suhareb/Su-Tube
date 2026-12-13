@@ -96,6 +96,7 @@ fun CatchUpDialog(lib: LibraryData, onDismiss: () -> Unit) {
             }
             .distinctBy { it.id }
             .sortedByDescending { ageDays(it) ?: 0.0 }
+            .takeLast(100)
         working = false
         if (picked.isEmpty()) { note = "Nothing new from your subscriptions in that time." ; return@LaunchedEffect }
         onDismiss()

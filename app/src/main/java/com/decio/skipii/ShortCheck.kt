@@ -2,6 +2,7 @@ package com.decio.skipii
 
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
@@ -12,6 +13,22 @@ import okhttp3.Request
 object ShortCheck {
     private val answers = ConcurrentHashMap<String, Boolean>()
     private val client by lazy { Net.client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
+    /** Counts up as answers arrive, so what waits on them draws again. */
+    var version by androidx.compose.runtime.mutableStateOf(0)
+        private set
+    private val asked = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** Finds out in the background (once each) whether these are Shorts. */
+    fun warm(ids: List<String>) {
+        ids.filter { answers[it] == null && asked.add(it) }.forEach { id ->
+            scope.launch {
+                isShort(id)
+                if (answers[id] == null) asked.remove(id) else version++
+            }
+        }
+    }
 
     /** What an earlier check found for [id], or null when it hasn't been asked. */
     fun known(id: String): Boolean? = answers[id]

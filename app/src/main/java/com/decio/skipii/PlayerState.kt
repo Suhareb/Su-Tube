@@ -239,6 +239,8 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
     fun open(item: VideoItem, expand: Boolean = true) {
+        // A playlist that was still waiting to start (Play all, Catch up) ends with whatever is opened instead.
+        pendingQueue = emptyList()
         if (expand) expanded = true
         if (current?.id == item.id && error == null) return
         known[item.id] = item
@@ -866,6 +868,8 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
     fun close() {
+        pendingQueue = emptyList()
+        pendingStart = null
         TvSessions.end()
         loadJob?.cancel()
         controller?.run { stop(); clearMediaItems() }

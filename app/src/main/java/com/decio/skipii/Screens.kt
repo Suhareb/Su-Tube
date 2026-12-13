@@ -495,10 +495,14 @@ fun LibraryScreen(
                     return@LazyColumn
                 }
                 // Continue watching: what was started and isn't nearly done, with the time left.
+                // Shorts never show here: anything short enough to be one (they run to three minutes) waits for the check.
+                ShortCheck.version
                 val unfinished = lib.history.videos.distinctBy { it.id }.mapNotNull { v ->
                     val f = WatchedFilter.fraction(v)
-                    val isShort = v.durationSec in 1..60 || ShortCheck.known(v.id) == true || HistorySections.shorts.any { it.item.id == v.id }
-                    if (f != null && f > 0.01f && f < 0.8f && v.durationSec > 0 && !isShort) v to f else null
+                    if (f == null || f <= 0.01f || f >= 0.8f || v.durationSec <= 0) return@mapNotNull null
+                    if (v.durationSec <= 60 || ShortCheck.known(v.id) == true || HistorySections.shorts.any { it.item.id == v.id }) return@mapNotNull null
+                    if (v.durationSec <= 200 && ShortCheck.known(v.id) == null) { ShortCheck.warm(listOf(v.id)); return@mapNotNull null }
+                    v to f
                 }.take(15)
                 if (!pinHistory && unfinished.isNotEmpty()) {
                     item(key = "continueTitle") { SectionTitle(continueTitle) }
