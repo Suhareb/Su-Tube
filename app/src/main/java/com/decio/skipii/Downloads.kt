@@ -146,7 +146,7 @@ object Downloads {
             runCatching {
                 val file = File(dir, "${video.id}.jpg")
                 Net.client.newCall(Request.Builder().url(url).header("User-Agent", Net.USER_AGENT).build()).execute().use { r ->
-                    if (r.isSuccessful) file.outputStream().use { out -> r.body.byteStream().copyTo(out) }
+                    if (r.isSuccessful) file.outputStream().use { out -> r.body!!.byteStream().copyTo(out) }
                 }
                 file.takeIf { it.length() > 0 }?.path
             }.getOrNull()
@@ -181,10 +181,10 @@ object Downloads {
                     if (!r.isSuccessful) error("The server refused the download (${r.code})")
                     if (total < 0) {
                         total = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
-                            ?: r.body.contentLength().takeIf { it > 0 } ?: error("Unknown size")
+                            ?: r.body!!.contentLength().takeIf { it > 0 } ?: error("Unknown size")
                     }
                     val buffer = ByteArray(64 * 1024)
-                    val input = r.body.byteStream()
+                    val input = r.body!!.byteStream()
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val n = input.read(buffer)
