@@ -517,7 +517,7 @@ fun CommentsCard(state: CommentsState, onOpen: () -> Unit) {
  * down move the panel the same way (Derek, 2026-10-10).
  */
 @Composable
-fun CommentsPanel(state: CommentsState, partialTop: Dp, onClose: () -> Unit) {
+fun CommentsPanel(state: CommentsState, partialTop: Dp, onClose: () -> Unit, showTime: Boolean = true) {
     val c = MaterialTheme.colorScheme
     PlayerPanel(
         partialTop = partialTop,
@@ -589,7 +589,7 @@ fun CommentsPanel(state: CommentsState, partialTop: Dp, onClose: () -> Unit) {
             }
             item { Spacer(Modifier.height(12.dp)) }
         }
-        if (Account.signedIn) Composer(state) else Text(
+        if (Account.signedIn) Composer(state, showTime = showTime) else Text(
             stringResource(R.string.comments_sign_in_to_comment),
             color = c.onSurfaceVariant, fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth().background(c.surfaceContainer).padding(horizontal = 20.dp, vertical = 14.dp),
@@ -795,6 +795,11 @@ private fun Composer(state: CommentsState, showTime: Boolean = true) {
         }, 120)
         state.post()
     }
+    // The field's text with its cursor: a reply starts with "@name " and the cursor goes after it.
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(state.draft)) }
+    LaunchedEffect(state.draft) {
+        if (field.text != state.draft) field = androidx.compose.ui.text.input.TextFieldValue(state.draft, androidx.compose.ui.text.TextRange(state.draft.length))
+    }
     // Tapping Reply focuses the field.
     LaunchedEffect(state.replyingTo) { if (state.replyingTo != null) runCatching { requester.requestFocus() } }
     Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -809,7 +814,8 @@ private fun Composer(state: CommentsState, showTime: Boolean = true) {
         state.postError?.let { Text(it, color = c.error, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Puts the video's current time in the comment, to write about a scene.
-            val now = LocalPlaybackPosition.current()
+            // (Read only when shown: the playing time changes all the time and would redraw the text field with it.)
+            val now = if (showTime) LocalPlaybackPosition.current() else 0L
             if (showTime) Text(
                 "+ (" + formatDuration(now) + ")",
 
@@ -833,8 +839,8 @@ private fun Composer(state: CommentsState, showTime: Boolean = true) {
                     Text(stringResource(if (state.replyingTo != null) R.string.comments_add_reply else R.string.comments_add_comment), color = c.onSurfaceVariant, fontSize = 15.sp)
                 }
                 BasicTextField(
-                    value = state.draft,
-                    onValueChange = { state.draft = it },
+                    value = field,
+                    onValueChange = { field = it; state.draft = it.text },
                     textStyle = OwnDirectionText.merge(TextStyle(color = c.onSurface, fontSize = 15.sp)),
                     cursorBrush = SolidColor(c.primary),
                     maxLines = 5,

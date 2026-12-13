@@ -48,6 +48,8 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -1398,9 +1400,9 @@ fun ShortsScreen(
                 // Wide: beside the short (where its details are), so it keeps playing in full view.
                 val height = maxHeight
                 val margin = shortsMargin(LocalWindowLayout.current, maxWidth, height)
-                if (margin == null) CommentsPanel(shorts.comments, partialTop = height * 0.42f, onClose = { shorts.commentsOpen = false })
+                if (margin == null) CommentsPanel(shorts.comments, partialTop = height * 0.42f, onClose = { shorts.commentsOpen = false }, showTime = false)
                 else Box(Modifier.padding(start = margin.first).width(margin.second).padding(horizontal = 12.dp)) {
-                    CommentsPanel(shorts.comments, partialTop = height * 0.1f, onClose = { shorts.commentsOpen = false })
+                    CommentsPanel(shorts.comments, partialTop = height * 0.1f, onClose = { shorts.commentsOpen = false }, showTime = false)
                 }
             }
         }
@@ -2303,6 +2305,30 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                 val v = shorts.current
                 shorts.channelMenu = false
                 if (v != null) onSave(v)
+            }
+            // Saved on the phone (Downloads.kt), the same as a video.
+            run {
+                val v = shorts.current
+                val id = v?.id
+                val saved = id != null && Downloads.has(id)
+                val saving = id?.let { Downloads.progress[it] }
+                MenuRow(
+                    icon = if (saved) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                    label = when {
+                        saved -> "Remove download"
+                        saving != null -> if (saving < 0f) "Waiting to download…" else "Downloading ${(saving * 100).toInt()}%"
+                        else -> "Download"
+                    },
+                    enabled = open,
+                ) {
+                    shorts.channelMenu = false
+                    when {
+                        id == null || v == null -> {}
+                        saved -> Downloads.delete(id)
+                        saving != null -> Downloads.cancel(id)
+                        else -> Downloads.ask(v)
+                    }
+                }
             }
             MenuRow(icon = Icons.Rounded.AccountCircle, label = stringResource(R.string.shorts_go_to_channel), enabled = open) {
                 shorts.channelMenu = false
