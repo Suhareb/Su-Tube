@@ -483,6 +483,23 @@ fun LibraryScreen(
             val continueTitle = stringResource(R.string.ui_continue_watching)
             val noMatch = stringResource(R.string.ui_history_no_match)
             LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
+                // Saved for offline viewing (also here without a connection or an account).
+                val saved = Downloads.items.toList()
+                val saving = Downloads.active.values.toList()
+                if (saved.isNotEmpty() || saving.isNotEmpty()) {
+                    item(key = "downloadsTitle") { SectionTitle("Downloads") }
+                    item(key = "downloads") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(saving, key = { "dl-" + it.id }) { video ->
+                                val p = Downloads.progress[video.id] ?: -1f
+                                HistoryCard(video, leftText = if (p < 0f) "Waiting…" else "Downloading ${(p * 100).toInt()}%") { }
+                            }
+                            items(saved, key = { "ds-" + it.id }) { d ->
+                                HistoryCard(d.toVideo(), leftText = "Saved · " + Downloads.sizeLabel(d.bytes)) { onOpen(d.toVideo()) }
+                            }
+                        }
+                    }
+                }
                 if (!signedIn) {
                     item {
                         EmptyState(

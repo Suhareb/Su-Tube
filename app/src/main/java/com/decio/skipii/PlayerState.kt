@@ -300,6 +300,18 @@ class PlayerState(private val scope: CoroutineScope) {
                     // video's outcome no longer matters, and the new load owns the state.
                     if (it is CancellationException) throw it
                     Log.w(TAG, "details failed for ${item.id}", it)
+                    // Saved on the phone: it plays without the details (no connection needed).
+                    Downloads.item(item.id)?.let { d ->
+                        if (startPlayback) {
+                            val saved = d.toVideo()
+                            details = VideoDetails(item = saved, description = "", likes = 0, subscribers = 0, related = emptyList(), playable = true, quality = d.height?.let { h -> "${h}p" }, qualities = emptyList())
+                            known[item.id] = saved
+                            comments.load(item.id)
+                            startPlayback(item)
+                        }
+                        loading = false
+                        return@launch
+                    }
                     fail(it)
                     // Comments wait for details; without this their spinner never stopped.
                     comments.load(item.id)

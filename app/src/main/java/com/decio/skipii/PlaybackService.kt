@@ -178,6 +178,20 @@ class PlaybackService : MediaSessionService() {
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = resolver.submit<MutableList<MediaItem>> {
             mediaItems.map { item ->
+                // Saved on the phone: plays from its file, whatever the connection.
+                Downloads.item(item.mediaId)?.let { d ->
+                    return@map item.buildUpon()
+                        .setUri(Uri.fromFile(java.io.File(d.video)))
+                        .setMediaMetadata(
+                            item.mediaMetadata.buildUpon()
+                                .setTitle(item.mediaMetadata.title ?: d.title)
+                                .setArtist(item.mediaMetadata.artist ?: d.channel)
+                                .setDurationMs(d.durationSec * 1000)
+                                .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
+                                .build(),
+                        )
+                        .build()
+                }
                 // An opened video is already loaded (the player waited for it); this resolves
                 // restored and queued items, which nobody is waiting for yet.
                 val info = BotCheck.withoutWaiting(item.mediaId) { StreamCache.getOrLoad(item.mediaId) }
@@ -555,6 +569,13 @@ internal class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory
     override fun getSupportedTypes(): IntArray = fallback.supportedTypes
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        Downloads.item(mediaItem.mediaId)?.let { d ->
+            val files = androidx.media3.datasource.FileDataSource.Factory()
+            val progressive = ProgressiveMediaSource.Factory(files)
+            val video = progressive.createMediaSource(mediaItem.buildUpon().setUri(Uri.fromFile(java.io.File(d.video))).build())
+            val audio = d.audio?.let { progressive.createMediaSource(mediaItem.buildUpon().setUri(Uri.fromFile(java.io.File(it))).build()) }
+            return if (audio == null) video else MergingMediaSource(true, true, video, audio)
+        }
         val info = StreamCache.get(mediaItem.mediaId) ?: return fallback.createMediaSource(mediaItem)
         val picked = StreamSelection.pick(info)
         // Auto: every quality as one adaptive set. A chosen quality stays pinned below.

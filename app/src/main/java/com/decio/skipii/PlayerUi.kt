@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -731,6 +733,31 @@ private fun PlayerActions(state: PlayerState) {
         if (state.accountState != null) AccountActions(state)
         val context = LocalContext.current
         val item = state.current
+        // Save it on the phone for offline viewing (Downloads.kt): lit once saved, and shows progress while it saves.
+        run {
+            val id = item?.id
+            val saved = id != null && Downloads.has(id)
+            val p = id?.let { Downloads.progress[it] }
+            ActionPill(
+                icon = if (saved) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                label = when {
+                    saved -> "Downloaded"
+                    p != null -> if (p < 0f) "Waiting…" else "${(p * 100).toInt()}%"
+                    else -> "Download"
+                },
+                active = saved,
+                flourish = null,
+                shape = RoundedCornerShape(22.dp),
+                description = "Download",
+            ) {
+                when {
+                    id == null -> {}
+                    saved -> Downloads.delete(id)
+                    p != null -> Downloads.cancel(id)
+                    else -> item?.let(Downloads::start)
+                }
+            }
+        }
         // YouTube's Mix for this video, lined up to play on and on (good for music).
         ActionPill(
             icon = Icons.Rounded.LiveTv,

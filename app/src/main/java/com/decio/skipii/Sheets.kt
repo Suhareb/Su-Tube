@@ -58,6 +58,8 @@ import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -147,6 +149,23 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
                 player.removeFromPlaylist(open.playlist, video) { open.feed.removeVideo(video.id) }
                 onDismiss()
             }
+        }
+        val saved = Downloads.has(video.id)
+        val saving = Downloads.progress[video.id]
+        OptionRow(
+            if (saved) Icons.Rounded.DeleteOutline else Icons.Rounded.Download,
+            when {
+                saved -> "Remove download"
+                saving != null -> if (saving < 0f) "Waiting to download… (tap to cancel)" else "Downloading ${(saving * 100).toInt()}% (tap to cancel)"
+                else -> "Download for offline"
+            },
+        ) {
+            when {
+                saved -> Downloads.delete(video.id)
+                saving != null -> Downloads.cancel(video.id)
+                else -> Downloads.start(video)
+            }
+            onDismiss()
         }
         OptionRow(Icons.Rounded.Share, stringResource(R.string.ui_share)) {
             shareLink(context, "https://youtu.be/${video.id}", video.title)
