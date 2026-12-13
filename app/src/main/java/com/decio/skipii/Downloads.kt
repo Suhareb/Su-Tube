@@ -4,6 +4,11 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.CancellationException
@@ -57,6 +62,54 @@ object Downloads {
     val progress = mutableStateMapOf<String, Float>()
     /** What's being saved (for showing it). */
     val active = mutableStateMapOf<String, VideoItem>()
+    /** How the Downloads playlist is ordered. */
+    enum class Order(val label: String) { Newest("Newest added"), Oldest("Oldest added"), Largest("Largest"), Smallest("Smallest") }
+    var order by androidx.compose.runtime.mutableStateOf(Order.Newest)
+
+    /** The saved videos as a playlist's rows, in the chosen order. */
+    fun sortedVideos(): List<VideoItem> {
+        val list = items.toList() // newest first
+        val sorted = when (order) {
+            Order.Newest -> list
+            Order.Oldest -> list.reversed()
+            Order.Largest -> list.sortedByDescending { it.bytes }
+            Order.Smallest -> list.sortedBy { it.bytes }
+        }
+        return sorted.map { it.toVideo() }
+    }
+
+    fun totalBytes() = items.sumOf { it.bytes }
+
+    /** Free and total space on the phone's storage. */
+    fun storage(): Pair<Long, Long> = runCatching {
+        val s = android.os.StatFs(app.filesDir.path)
+        s.availableBytes to s.totalBytes
+    }.getOrDefault(0L to 0L)
+
+    /** A quality on offer for [video]: its height and about how big the saved file would be. */
+    data class Option(val height: Int, val bytes: Long)
+
+    /** The qualities [video] can be saved at (best first) with their sizes. Blocks: run it off the main thread. */
+    fun options(video: VideoItem): List<Option> {
+        val info = StreamCache.getOrLoad(video.id)
+        val audio = AudioTracks.pickStream(info)
+        fun size(s: org.schabi.newpipe.extractor.stream.Stream?, seconds: Long, bitrate: Int): Long =
+            s?.itagItem?.contentLength?.takeIf { it > 0 } ?: (bitrate.toLong() * seconds / 8)
+        val audioBytes = size(audio, info.duration, audio?.averageBitrate?.takeIf { it > 0 } ?: 128_000)
+        val separate = info.videoOnlyStreams
+            .filter { it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }
+            .groupBy { it.height }
+            .map { (h, list) ->
+                val best = list.minByOrNull { if (it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4) 0 else 1 }!!
+                Option(h, size(best, info.duration, best.bitrate.takeIf { it > 0 } ?: 1_500_000) + if (audio != null) audioBytes else 0L)
+            }
+        if (audio != null && separate.isNotEmpty()) return separate.sortedByDescending { it.height }
+        return info.videoStreams
+            .filter { it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP }
+            .map { Option(it.height, size(it, info.duration, it.bitrate.takeIf { b -> b > 0 } ?: 800_000)) }
+            .sortedByDescending { it.height }
+    }
+
     /** The last failure's reason, shown once. */
     var lastError: String? = null
 
@@ -96,13 +149,22 @@ object Downloads {
         runCatching { index.writeText(array.toString()) }
     }
 
-    fun start(video: VideoItem) {
+    /** The video the quality picker is open for ([DownloadAsk] shows it). */
+    var asking by androidx.compose.runtime.mutableStateOf<VideoItem?>(null)
+
+    /** Offers the qualities (with their sizes) before saving. */
+    fun ask(video: VideoItem) {
+        if (has(video.id) || jobs.containsKey(video.id)) return
+        asking = video
+    }
+
+    fun start(video: VideoItem, height: Int? = null) {
         if (has(video.id) || jobs.containsKey(video.id)) return
         progress[video.id] = -1f
         active[video.id] = video
         jobs[video.id] = scope.launch {
             try {
-                turn.withPermit { fetch(video) }
+                turn.withPermit { fetch(video, height) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -125,11 +187,19 @@ object Downloads {
         save()
     }
 
-    private suspend fun fetch(video: VideoItem) {
+    private suspend fun fetch(video: VideoItem, height: Int?) {
         progress[video.id] = 0f
         val info = StreamCache.getOrLoad(video.id)
         val picked = StreamSelection.pick(info)
+        val chosen = height?.let { h ->
+            info.videoOnlyStreams
+                .filter { it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP && it.height == h }
+                .minByOrNull { if (it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4) 0 else 1 }
+        }
+        val muxedChoice = height?.let { h -> info.videoStreams.filter { it.isUrl && it.height == h }.firstOrNull() }
         val parts = when {
+            chosen != null && picked.audio != null -> listOf(chosen, picked.audio)
+            muxedChoice != null && chosen == null -> listOf(muxedChoice)
             picked.usesSeparate -> listOf(picked.video!!, picked.audio!!)
             picked.muxed != null -> listOf(picked.muxed)
             else -> error("No downloadable stream for this video")
@@ -154,7 +224,7 @@ object Downloads {
         val item = DownloadItem(
             video.id, info.name.ifBlank { video.title }, info.uploaderName ?: video.channel, thumb,
             info.duration.takeIf { it > 0 } ?: video.durationSec, files[0].path, files.getOrNull(1)?.path,
-            files.sumOf { it.length() }, picked.playedHeight,
+            files.sumOf { it.length() }, height ?: picked.playedHeight,
         )
         items.removeAll { it.id == item.id }
         items.add(0, item)
@@ -204,4 +274,51 @@ object Downloads {
         bytes >= 1_000_000_000 -> "%.1f GB".format(bytes / 1e9)
         else -> "%d MB".format(bytes / 1_000_000)
     }
+}
+
+/** The quality picker: every quality the video can be saved at, with the size it will take; one tap starts the download. */
+@androidx.compose.runtime.Composable
+fun DownloadAsk() {
+    val video = Downloads.asking ?: return
+    var options by androidx.compose.runtime.remember(video.id) { androidx.compose.runtime.mutableStateOf<List<Downloads.Option>?>(null) }
+    var failed by androidx.compose.runtime.remember(video.id) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(video.id) {
+        runCatching { withContext(Dispatchers.IO) { Downloads.options(video) } }
+            .onSuccess { options = it; if (it.isEmpty()) failed = true }
+            .onFailure { failed = true }
+    }
+    val close = { Downloads.asking = null }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { close() },
+        title = { androidx.compose.material3.Text("Download quality") },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.Text(
+                    video.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = androidx.compose.ui.Modifier.padding(bottom = 10.dp),
+                )
+                when {
+                    failed -> androidx.compose.material3.Text("Couldn't read this video's qualities. Check the connection and try again.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    options == null -> androidx.compose.foundation.layout.Row(
+                        androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) { MorphLoader(androidx.compose.material3.MaterialTheme.colorScheme.primary, androidx.compose.ui.Modifier.size(36.dp)) }
+                    else -> options!!.forEach { o ->
+                        androidx.compose.foundation.layout.Row(
+                            androidx.compose.ui.Modifier.fillMaxWidth()
+                                .clickable { Downloads.start(video, o.height); close() }
+                                .padding(vertical = 13.dp),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                        ) {
+                            androidx.compose.material3.Text(if (o.height > 0) "${o.height}p" else "Auto", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            androidx.compose.material3.Text("about " + Downloads.sizeLabel(o.bytes), color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { close() }) { androidx.compose.material3.Text("Cancel") } },
+    )
 }

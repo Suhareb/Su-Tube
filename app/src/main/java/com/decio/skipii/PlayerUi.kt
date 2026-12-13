@@ -754,7 +754,7 @@ private fun PlayerActions(state: PlayerState) {
                     id == null -> {}
                     saved -> Downloads.delete(id)
                     p != null -> Downloads.cancel(id)
-                    else -> item?.let(Downloads::start)
+                    else -> item?.let(Downloads::ask)
                 }
             }
         }

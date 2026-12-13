@@ -163,7 +163,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             when {
                 saved -> Downloads.delete(video.id)
                 saving != null -> Downloads.cancel(video.id)
-                else -> Downloads.start(video)
+                else -> Downloads.ask(video)
             }
             onDismiss()
         }

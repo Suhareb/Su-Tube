@@ -490,7 +490,8 @@ class LibraryData(scope: CoroutineScope, context: Context) {
         ensureChannels()
     }
 
-    fun playlistFeed(id: String) = FeedState(scope) { InnerTube.playlist(id, it) }
+    fun playlistFeed(id: String) =
+        if (id == "DL") FeedState(scope) { FeedPage(Downloads.sortedVideos(), null) } else FeedState(scope) { InnerTube.playlist(id, it) }
 
     fun reset() {
         home.reset(); subscriptions.reset(); history.reset(); watchLater.reset(); liked.reset()

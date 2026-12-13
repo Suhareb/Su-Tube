@@ -87,6 +87,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -483,23 +485,6 @@ fun LibraryScreen(
             val continueTitle = stringResource(R.string.ui_continue_watching)
             val noMatch = stringResource(R.string.ui_history_no_match)
             LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
-                // Saved for offline viewing (also here without a connection or an account).
-                val saved = Downloads.items.toList()
-                val saving = Downloads.active.values.toList()
-                if (saved.isNotEmpty() || saving.isNotEmpty()) {
-                    item(key = "downloadsTitle") { SectionTitle("Downloads") }
-                    item(key = "downloads") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(saving, key = { "dl-" + it.id }) { video ->
-                                val p = Downloads.progress[video.id] ?: -1f
-                                HistoryCard(video, leftText = if (p < 0f) "Waiting…" else "Downloading ${(p * 100).toInt()}%") { }
-                            }
-                            items(saved, key = { "ds-" + it.id }) { d ->
-                                HistoryCard(d.toVideo(), leftText = "Saved · " + Downloads.sizeLabel(d.bytes)) { onOpen(d.toVideo()) }
-                            }
-                        }
-                    }
-                }
                 if (!signedIn) {
                     item {
                         EmptyState(
@@ -508,6 +493,12 @@ fun LibraryScreen(
                             body = stringResource(R.string.ui_library_signed_out_body),
                             action = { PillButton(stringResource(R.string.ui_sign_in_with_google), onSignIn) },
                         )
+                    }
+                    if (Downloads.items.isNotEmpty()) item(key = "dlSolo") {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                            PlaylistTile(downloadsRef(), Modifier.weight(1f)) { onOpenPlaylist(downloadsRef()) }
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                     return@LazyColumn
                 }
@@ -581,9 +572,10 @@ fun LibraryScreen(
                     LibraryRowTitle(likedVideos, showAll, Icons.AutoMirrored.Rounded.KeyboardArrowRight) { onOpenPlaylist(PlaylistRef("LL", likedVideos, null, null)) }
                 }
                 item(key = "liked") { LibraryVideoRow(lib.liked, "ll", onOpen) }
-                if (lib.playlists.isNotEmpty()) {
+                val everyPlaylist = listOf(downloadsRef()) + lib.playlists
+                run {
                     item(key = "playlistsTitle") { SectionTitle(stringResource(R.string.ui_playlists)) }
-                    items(lib.playlists.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
+                    items(everyPlaylist.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { pl -> PlaylistTile(pl, Modifier.weight(1f)) { onOpenPlaylist(pl) } }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -927,6 +919,12 @@ private fun HistoryCard(video: VideoItem, leftText: String? = null, onClick: () 
     }
 }
 
+/** The Downloads "playlist" that heads the Library's playlists. */
+private fun downloadsRef(): PlaylistRef {
+    val n = Downloads.items.size
+    return PlaylistRef("DL", "Downloads", null, if (n == 0) "Nothing saved yet" else "$n video${if (n == 1) "" else "s"} · ${Downloads.sizeLabel(Downloads.totalBytes())}")
+}
+
 @Composable
 private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -934,6 +932,7 @@ private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () 
     val (icon, tone) = when (playlist.id) {
         "WL" -> Icons.Rounded.WatchLater to c.primaryContainer
         "LL" -> Icons.Rounded.ThumbUp to c.tertiaryContainer
+        "DL" -> Icons.Rounded.Download to c.primaryContainer
         else -> Icons.AutoMirrored.Rounded.PlaylistPlay to c.secondaryContainer
     }
     Column(
@@ -967,7 +966,10 @@ val LocalPlayAll = androidx.compose.runtime.staticCompositionLocalOf<(List<Video
 fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: PaddingValues, onBack: () -> Unit, onOpen: (VideoItem) -> Unit) {
     LaunchedEffect(playlist.id) { feed.ensureLoaded() }
     // Filters built from what's saved there: the channels it holds, and how long the videos run.
-    val saved = playlist.id == "WL" || playlist.id == "LL"
+    val offline = playlist.id == "DL"
+    val saved = playlist.id == "WL" || playlist.id == "LL" || offline
+    // Downloads: the list follows what's saved and how it's ordered.
+    if (offline) LaunchedEffect(Downloads.items.size, Downloads.order) { feed.refresh() }
     var channelFilter by remember(playlist.id) { mutableStateOf<String?>(null) }
     var lengthFilter by remember(playlist.id) { mutableStateOf<SearchLength?>(null) }
     val videos = feed.videos
@@ -1001,7 +1003,7 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
     // A search looks through the whole playlist, not just the part loaded so far.
     LaunchedEffect(searching, feed.videos.size, feed.hasMore, feed.loading) { if (searching && feed.hasMore && !feed.loading) feed.loadMore() }
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalSwipeRemove provides (if (removable && Account.signedIn) { v: VideoItem -> removeFrom(playlist, v) { feed.removeVideo(v.id) } } else null),
+        LocalSwipeRemove provides (if (offline) { v: VideoItem -> Downloads.delete(v.id); feed.removeVideo(v.id) } else if (removable && Account.signedIn) { v: VideoItem -> removeFrom(playlist, v) { feed.removeVideo(v.id) } } else null),
     ) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             CollapsingHeaderLayout(
@@ -1020,6 +1022,7 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        if (offline) StorageBar()
                         if (videos.isNotEmpty()) {
                             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HeroButton(Icons.Rounded.PlayArrow, stringResource(R.string.ui_play_all), primary = true) {
@@ -1034,6 +1037,18 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
                             if (kinds.isNotEmpty()) {
                                 KindChips(listOf(SearchKind.All) + kinds, kindFilter) { kindFilter = it }
                                 Spacer(Modifier.height(6.dp))
+                            }
+                        }
+                        if (offline && videos.size > 1) {
+                            // Order of the saved videos: when they were added, or how much room they take.
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            ) {
+                                items(Downloads.Order.values().toList(), key = { "ord-" + it.name }) { o ->
+                                    SearchFilterPill(o.label, Downloads.order == o) { Downloads.order = o }
+                                }
                             }
                         }
                         if (saved && (channels.size > 1 || lengths.size > 1)) {
@@ -1061,6 +1076,28 @@ fun PlaylistScreen(playlist: PlaylistRef, feed: FeedState, contentPadding: Paddi
                 }
             }
         }
+    }
+}
+
+/** How much of the phone's storage the downloads take: theirs, the rest in use, and what's free. */
+@Composable
+private fun StorageBar() {
+    val c = MaterialTheme.colorScheme
+    val mine = Downloads.totalBytes()
+    val (free, total) = remember(mine) { Downloads.storage() }
+    if (total <= 0L) return
+    val other = (total - free - mine).coerceAtLeast(0L)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.surfaceVariant)) {
+            if (mine > 0) Box(Modifier.weight(mine.toFloat() / total).fillMaxHeight().background(c.primary))
+            if (other > 0) Box(Modifier.weight(other.toFloat() / total).fillMaxHeight().background(c.outline.copy(alpha = 0.55f)))
+            Spacer(Modifier.weight((free.toFloat() / total).coerceAtLeast(0.0001f)))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Downloads ${Downloads.sizeLabel(mine)} · ${Downloads.sizeLabel(free)} free of ${Downloads.sizeLabel(total)}",
+            color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
