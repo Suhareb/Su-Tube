@@ -1,5 +1,8 @@
 package com.decio.skipii
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -68,6 +71,35 @@ object CommentPosting {
      */
     private val knownLikes = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, String?>>()
 
+    /** What changing a comment of the account's own needs, by comment id (only its author's copy of YouTube's data carries it). */
+    private val knownEdits = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Counts up when one is learnt, so the Edit buttons appear when they can work. */
+    var editVersion by androidx.compose.runtime.mutableStateOf(0)
+        private set
+
+    fun canEdit(commentId: String) = knownEdits.containsKey(commentId)
+
+    /** Changes the text of one of the account's own comments (or replies). */
+    suspend fun edit(commentId: String, text: String) = withContext(Dispatchers.IO) {
+        val params = knownEdits[commentId] ?: throw IOException("This comment can't be edited right now.")
+        val reply = commentId.contains('.')
+        val response = InnerTube.post(
+            if (reply) "comment/update_comment_reply" else "comment/update_comment",
+            JSONObject().put("commentText", text).put(if (reply) "updateReplyParams" else "updateCommentParams", params),
+        )
+        val body = response.toString()
+        if ("STATUS_FAILED" in body || "error" in response.keys().asSequence().toList()) {
+            Log.w("Skipii", "comment edit response: ${body.take(600)}")
+            throw IOException("YouTube didn't accept the change.")
+        }
+        Unit
+    }
+
+    private fun rememberEdit(id: String, params: String) {
+        if (knownEdits.put(id, params) != params) editVersion++
+    }
+
     /** Reply parameters of every thread the app has shown, by thread id. */
     private val knownReplyParams = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -79,6 +111,7 @@ object CommentPosting {
     internal fun absorb(page: JSONObject, videoId: String? = null) {
         runCatching {
             val parsed = parsePage(page)
+            parsed.editParams.forEach { (id, p) -> rememberEdit(id, p) }
             knownLikes.putAll(parsed.likeActions)
             knownReplyParams.putAll(parsed.replyParams)
             val create = parsed.createComment
@@ -140,6 +173,7 @@ object CommentPosting {
         val threadsWithToolbar: Set<String>,
         val likeActions: Map<String, Pair<String?, String?>> = emptyMap(),
         val next: String?,
+        val editParams: Map<String, String> = emptyMap(),
     )
 
     internal fun parsePage(page: JSONObject): ParsedPage {
@@ -154,9 +188,20 @@ object CommentPosting {
         val replies = HashMap<String, String>()
         val toolbars = HashSet<String>()
         val likes = HashMap<String, Pair<String?, String?>>()
+        val edits = HashMap<String, String>()
         page.walk { key, obj ->
             if (key == "commentViewModel" && obj.has("commentId")) {
                 val id = obj.optString("commentId")
+                // Only the author's own comments carry edit parameters: in the view model or in an entity it points to.
+                var edit = obj.collectStrings("updateCommentParams").firstOrNull() ?: obj.collectStrings("updateCommentReplyParams").firstOrNull()
+                if (edit == null) {
+                    for (k in obj.keys()) {
+                        val linked = entities[obj.optString(k)] ?: continue
+                        edit = linked.collectStrings("updateCommentParams").firstOrNull() ?: linked.collectStrings("updateCommentReplyParams").firstOrNull()
+                        if (edit != null) break
+                    }
+                }
+                if (edit != null) edits[id] = edit
                 val toolbar = entities[obj.optString("toolbarSurfaceKey")] ?: return@walk
                 toolbars += id
                 toolbar.collectStrings("createReplyParams").firstOrNull()?.let { replies[id] = it }
@@ -179,17 +224,27 @@ object CommentPosting {
         }
         return ParsedPage(
             createComment = page.collectStrings("createCommentParams").firstOrNull(),
-            replyParams = replies, threadsWithToolbar = toolbars, likeActions = likes, next = next,
+            replyParams = replies, threadsWithToolbar = toolbars, likeActions = likes, next = next, editParams = edits,
         )
     }
 
     private fun JSONArray.hasThreads() = (0 until length()).any { optJSONObject(it)?.has("commentThreadRenderer") == true }
 
-    private fun checkPosted(response: JSONObject) {
+    /** The id YouTube gave the comment just posted (and what's needed to edit it), when the response says. */
+    private fun postedId(response: JSONObject): String? {
+        absorb(response)
+        val id = response.collectStrings("commentId").firstOrNull() ?: return null
+        val edit = response.collectStrings("updateCommentParams").firstOrNull() ?: response.collectStrings("updateCommentReplyParams").firstOrNull()
+        if (edit != null) rememberEdit(id, edit)
+        return id
+    }
+
+    private fun checkPosted(response: JSONObject): String? {
         val text = response.toString()
         if ("STATUS_FAILED" in text || !(text.contains("createCommentAction") || text.contains("createCommentReplyAction") || text.contains("STATUS_SUCCEEDED"))) {
             Log.w("Skipii", "comment post response: ${text.take(600)}")
             throw IOException(str(R.string.comments_error_not_accepted))
         }
+        return postedId(response)
     }
 }

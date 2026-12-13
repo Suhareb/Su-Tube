@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -148,6 +149,22 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             OptionRow(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.ui_remove_from, open.playlist.title)) {
                 player.removeFromPlaylist(open.playlist, video) { open.feed.removeVideo(video.id) }
                 onDismiss()
+            }
+        }
+        // Every earlier viewing and where it stopped: a tap picks it up from there.
+        val viewings = ResumeStore.viewingsOf(video.id)
+        if (viewings.isNotEmpty()) {
+            Text(
+                "Continue from…", color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 2.dp),
+            )
+            val dateFormat = remember { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()) }
+            viewings.forEach { v ->
+                OptionRow(Icons.Rounded.History, "${dateFormat.format(java.util.Date(v.at))}  ·  ${formatDuration(v.positionMs)}") {
+                    ResumeStore.startAt(video.id, v.positionMs, v.durationMs)
+                    onDismiss()
+                    player.open(video)
+                }
             }
         }
         val saved = Downloads.has(video.id)

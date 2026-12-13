@@ -987,7 +987,7 @@ fun SkipiiApp() {
                 )
             }
 
-            if (shortsShown) ShortsChannelMenu(shorts, bottom = stackBottom + GlassHeight + 10.dp, onChannel = ::showChannel)
+            if (shortsShown) ShortsChannelMenu(shorts, bottom = stackBottom + GlassHeight + 10.dp, onChannel = ::showChannel, onSave = player::openPlaylists)
             if (shortsShown) ShortsOptionMenu(shorts, bottom = stackBottom + GlassHeight + 10.dp)
         }
 

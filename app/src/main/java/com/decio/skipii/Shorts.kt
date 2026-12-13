@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -2195,7 +2196,7 @@ private val MenuTint = Color(0xFF252525).copy(alpha = 0.62f)
  * else, Back or the next short closes it. [bottom] is the glass bar's top plus a gap.
  */
 @Composable
-fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Unit) {
+fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Unit, onSave: (VideoItem) -> Unit = {}) {
     val reduced = rememberReducedMotion()
     val open = shorts.channelMenu
     val shown by animateFloatAsState(
@@ -2296,6 +2297,12 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
             ) {
                 shorts.toggleSubscribe()
                 shorts.channelMenu = false
+            }
+            // Any of the account's playlists (the same sheet as on the video screen).
+            if (Account.signedIn) MenuRow(icon = Icons.Rounded.LibraryAdd, label = "Save to playlist", enabled = open) {
+                val v = shorts.current
+                shorts.channelMenu = false
+                if (v != null) onSave(v)
             }
             MenuRow(icon = Icons.Rounded.AccountCircle, label = stringResource(R.string.shorts_go_to_channel), enabled = open) {
                 shorts.channelMenu = false

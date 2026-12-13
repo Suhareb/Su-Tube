@@ -1,5 +1,8 @@
 package com.decio.skipii
 
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.mutableIntStateOf
@@ -394,6 +397,22 @@ class CommentsState(private val scope: CoroutineScope) {
         repliesNext.remove(comment.id)
     }
 
+    /** Changes the text of one of the account's own comments, here and on YouTube. */
+    fun edit(comment: Comment, text: String, onError: (String) -> Unit) {
+        val clean = text.trim()
+        if (clean.isEmpty() || clean == comment.text) return
+        scope.launch {
+            runCatching { CommentPosting.edit(comment.id, clean) }
+                .onSuccess {
+                    comments = comments.map { if (it.id == comment.id) it.copy(text = clean) else it }
+                    replies.keys.toList().forEach { k ->
+                        replies[k] = replies[k].orEmpty().map { if (it.id == comment.id) it.copy(text = clean) else it }
+                    }
+                }
+                .onFailure { onError(it.message ?: "Couldn't change the comment") }
+        }
+    }
+
     // ── Posting (signed in) ──
     /** The comment being replied to, or null for a new top-level comment. */
     var replyingTo by mutableStateOf<Comment?>(null)
@@ -419,10 +438,10 @@ class CommentsState(private val scope: CoroutineScope) {
         scope.launch {
             runCatching {
                 if (threadId == null) CommentPosting.comment(id, text) else CommentPosting.reply(id, threadId, text)
-            }.onSuccess {
+            }.onSuccess { newId ->
                 val profile = Account.profile
                 val mine = Comment(
-                    id = "local-${System.nanoTime()}",
+                    id = newId ?: "local-${System.nanoTime()}",
                     author = profile?.handle ?: profile?.name ?: str(R.string.comments_you),
                     channelId = null,
                     name = profile?.name,
@@ -993,6 +1012,31 @@ private fun CommentRow(
                 if (comment.hearted) {
                     Spacer(Modifier.width(12.dp))
                     Icon(Icons.Rounded.Favorite, stringResource(R.string.comments_hearted), tint = c.primary, modifier = Modifier.size(14.dp))
+                }
+                if (Account.signedIn && CommentPosting.editVersion >= 0 && CommentPosting.canEdit(comment.id)) {
+                    Spacer(Modifier.width(14.dp))
+                    var editing by remember(comment.id) { mutableStateOf(false) }
+                    var draft by remember(comment.id) { mutableStateOf(comment.text) }
+                    Icon(
+                        Icons.Rounded.Edit, "Edit", tint = c.onSurfaceVariant,
+                        modifier = Modifier.pressable { draft = comment.text; editing = true }.padding(vertical = 2.dp).size(18.dp),
+                    )
+                    if (editing) androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { editing = false },
+                        title = { Text("Edit comment") },
+                        text = {
+                            androidx.compose.material3.OutlinedTextField(
+                                draft, { draft = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
+                            )
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(
+                                enabled = draft.isNotBlank(),
+                                onClick = { editing = false; state.edit(comment, draft) { state.postError = it } },
+                            ) { Text("Save") }
+                        },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { editing = false }) { Text("Cancel") } },
+                    )
                 }
                 if (Account.signedIn && !comment.id.startsWith("local-")) {
                     Spacer(Modifier.width(16.dp))

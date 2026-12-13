@@ -6,7 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -28,7 +30,54 @@ object ResumeStore {
     /** id → (positionMs, durationMs), also observable by the UI. */
     val positions = mutableStateMapOf<String, Pair<Long, Long>>()
 
+    /** One time the video was watched: when it began, and where it stopped. */
+    class Viewing(val at: Long, val positionMs: Long, val durationMs: Long)
+
+    private const val MAX_VIEWINGS = 8
+    private const val NEW_VIEWING_GAP_MS = 20 * 60_000L
+    private var viewingPrefs: SharedPreferences? = null
+    private val viewings = HashMap<String, List<Viewing>>()
+    private val sessionAt = HashMap<String, Long>()
+    private val sessionLast = HashMap<String, Long>()
+    /** Counts up when a viewing is recorded, so lists of them redraw. */
+    var viewingsVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** Every time [id] was watched (newest first) with where each stopped. */
+    fun viewingsOf(id: String): List<Viewing> {
+        viewingsVersion
+        return viewings[id].orEmpty()
+    }
+
+    /** Makes [positionMs] the place [id] starts from next (picking one of its earlier viewings). */
+    fun startAt(id: String, positionMs: Long, durationMs: Long) {
+        positions[id] = positionMs to durationMs
+        prefs?.edit()?.putString(id, "$positionMs,$durationMs")?.apply()
+    }
+
+    private fun recordViewing(id: String, positionMs: Long, durationMs: Long) {
+        val now = System.currentTimeMillis()
+        val start = sessionAt[id]?.takeIf { now - (sessionLast[id] ?: 0L) < NEW_VIEWING_GAP_MS } ?: now
+        sessionAt[id] = start
+        sessionLast[id] = now
+        val kept = viewings[id].orEmpty().filter { it.at != start }
+        val list = (listOf(Viewing(start, positionMs, durationMs)) + kept).sortedByDescending { it.at }.take(MAX_VIEWINGS)
+        viewings[id] = list
+        viewingPrefs?.edit()?.putString(id, list.joinToString(";") { "${it.at},${it.positionMs},${it.durationMs}" })?.apply()
+        viewingsVersion++
+    }
+
     fun init(context: Context) {
+        viewingPrefs = context.getSharedPreferences("viewings", Context.MODE_PRIVATE).also { vp ->
+            vp.all.forEach { (id, value) ->
+                val list = (value as? String)?.split(';')?.mapNotNull { part ->
+                    val f = part.split(',')
+                    val at = f.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                    Viewing(at, f.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null, f.getOrNull(2)?.toLongOrNull() ?: 0L)
+                }.orEmpty()
+                if (list.isNotEmpty()) viewings[id] = list
+            }
+        }
         val p = context.getSharedPreferences("resume", Context.MODE_PRIVATE).also { prefs = it }
         p.all.forEach { (id, value) ->
             val parts = (value as? String)?.split(',') ?: return@forEach
@@ -56,6 +105,7 @@ object ResumeStore {
         }
         positions[id] = positionMs to durationMs
         prefs?.edit()?.putString(id, "$positionMs,$durationMs")?.apply()
+        recordViewing(id, positionMs, durationMs)
         if (positions.size > MAX_ENTRIES) trim()
     }
 

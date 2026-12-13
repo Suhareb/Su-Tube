@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -740,11 +742,7 @@ private fun PlayerActions(state: PlayerState) {
             val p = id?.let { Downloads.progress[it] }
             ActionPill(
                 icon = if (saved) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
-                label = when {
-                    saved -> "Downloaded"
-                    p != null -> if (p < 0f) "Waiting…" else "${(p * 100).toInt()}%"
-                    else -> "Download"
-                },
+                label = if (p != null && p >= 0f) "${(p * 100).toInt()}%" else null,
                 active = saved,
                 flourish = null,
                 shape = RoundedCornerShape(22.dp),
@@ -761,7 +759,7 @@ private fun PlayerActions(state: PlayerState) {
         // YouTube's Mix for this video, lined up to play on and on (good for music).
         ActionPill(
             icon = Icons.Rounded.LiveTv,
-            label = stringResource(R.string.player_start_tv),
+            label = null,
             active = false,
             flourish = null,
             shape = RoundedCornerShape(22.dp),
@@ -769,7 +767,7 @@ private fun PlayerActions(state: PlayerState) {
         ) { state.startTv() }
         ActionPill(
             icon = Icons.Rounded.Share,
-            label = stringResource(R.string.player_share),
+            label = null,
             active = false,
             flourish = null,
             shape = RoundedCornerShape(22.dp),
@@ -779,7 +777,7 @@ private fun PlayerActions(state: PlayerState) {
         if (state.captions.tracks.isNotEmpty()) {
             ActionPill(
                 icon = Icons.Rounded.Subtitles,
-                label = stringResource(R.string.player_transcript),
+                label = null,
                 active = false,
                 flourish = null,
                 shape = RoundedCornerShape(22.dp),
@@ -827,7 +825,7 @@ private fun AccountActions(state: PlayerState) {
     }
     // Watch later in one tap, before the playlists.
     ActionPill(
-        icon = if (state.inWatchLater == true) Icons.Rounded.WatchLater else Icons.Outlined.WatchLater,
+        icon = if (state.inWatchLater == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
         label = null,
         active = state.inWatchLater == true,
         flourish = Flourish.Pop,
@@ -837,7 +835,7 @@ private fun AccountActions(state: PlayerState) {
     // Any of the account's playlists (GitHub issue #12).
     ActionPill(
         icon = Icons.Rounded.LibraryAdd,
-        label = stringResource(R.string.player_playlist),
+        label = null,
         active = false,
         flourish = null,
         shape = RoundedCornerShape(22.dp),
