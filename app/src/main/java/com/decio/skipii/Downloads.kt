@@ -2,7 +2,9 @@ package com.decio.skipii
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -304,7 +306,7 @@ fun DownloadAsk() {
                         androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) { MorphLoader(androidx.compose.material3.MaterialTheme.colorScheme.primary, androidx.compose.ui.Modifier.size(36.dp)) }
-                    else -> options!!.forEach { o ->
+                    else -> options.orEmpty().forEach { o ->
                         androidx.compose.foundation.layout.Row(
                             androidx.compose.ui.Modifier.fillMaxWidth()
                                 .clickable { Downloads.start(video, o.height); close() }
