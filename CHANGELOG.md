@@ -18,6 +18,27 @@
 
 # 
 
+# \## v1.25
+
+#
+
+## New features
+- **Audio-only downloads.** The Download dialog now has two sections. "Video" lists each quality with its type (MP4, or WebM where only WebM exists) and an estimated size. "Audio only" lists each audio quality (for example `128 kbps · M4A`) with its size.
+- **Saved where other apps can see it.** Videos go to `Download/Su-tube/Videos` as one MP4. Audio goes to `Download/Su-tube/Audios`. The app plays from those same files, so there is no second copy. If you delete a file in the Files app, it disappears from the app's Downloads on the next start.
+- **Ambient mode.** The video's colours glow behind the player, over the status bar and in the black bars round the video. It is also behind fullscreen letterboxing. On Android 12 and up the glow is blurred. There is a switch for it in **Settings > Appearance**.
+- **Edge-to-edge video screen.** The black status strip is gone on phones. The glow, or the theme tint if Ambient is off, runs up behind the status bar, and the status icons turn white only over a dark glow.
+
+## Improvements
+- **Notification checks:** Android only allows periodic work every 15 minutes. Each check now also books the next one 5 minutes later. The app also checks when you open it and when the connection returns. Android may still delay these while the phone sleeps.
+- **Auto-reload:** Any list that failed to load now retries by itself after 3, 6, 12, 20 and then 30 seconds. It retries at once when the connection comes back or you reopen the app.
+
+## Fixes
+- **History "Videos" filter:** It no longer shows Shorts. The Music and Podcasts filters also skip them.
+
+## Limits
+- **Android 9 and older:** Saving to `Download` needs a storage permission the app doesn't ask for yet. Those phones keep the files inside the app.
+- **Mux fallback:** If the single-file MP4 can't be built, the video stays in the app only and you get a toast saying so.
+
 # \## v1.24
 
 #
