@@ -1066,6 +1066,7 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(ap, "hide_mostly_watched", str(R.string.ui_hide_mostly_title), listOf(str(R.string.ui_hide_mostly_line), "watched", "hide", "feed")))
     add(Entry(ap, "hide_all_watched", str(R.string.ui_hide_all_title), listOf(str(R.string.ui_hide_all_line), "watched", "hide", "feed")))
     add(Entry(ap, "home_fresh", str(R.string.ui_home_fresh_title), listOf(str(R.string.ui_home_fresh_line), "home", "feed", "algorithm", "recommendations")))
+    add(Entry(ap, "ambient_mode", str(R.string.ui_ambient_title), listOf(str(R.string.ui_ambient_line), "ambient", "glow", "letterbox", "status bar", "edge to edge")))
     add(Entry(ap, "swipe_not_interested", str(R.string.ui_swipe_ni_title), listOf(str(R.string.ui_swipe_ni_line), "swipe", "not interested", "dismiss", "home")))
     add(Entry(ap, "theme", str(R.string.settings_theme), listOf(str(R.string.ui_theme_wallpaper)) + SKIPII_THEMES.map { it.name }))
     add(Entry(SettingsPage.Customize, "look_gradient", "Gradient background", listOf("gradient", "colour", "color", "background")))
@@ -1814,6 +1815,13 @@ private fun AppearancePage() {
             "swipe_not_interested", shape, stringResource(R.string.ui_swipe_ni_title), stringResource(R.string.ui_swipe_ni_line),
             SwipeNotInterested.enabled, icon = Icons.Rounded.DoNotDisturbOn,
         ) { SwipeNotInterested.choose(it) }
+    }
+    Spacer(Modifier.height(14.dp))
+    Joined(1) { _, shape ->
+        SwitchSetting(
+            "ambient_mode", shape, stringResource(R.string.ui_ambient_title), stringResource(R.string.ui_ambient_line),
+            Ambient.enabled, icon = Icons.Rounded.Refresh,
+        ) { Ambient.choose(it) }
     }
 }
 

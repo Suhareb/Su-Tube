@@ -57,6 +57,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         ShortsSetting.init(this)
         ShortsBank.init(this)
         Downloads.init(this)
+        Ambient.init(this)
         AppUpdate.init(this)
         // Objects that hold Compose state are first touched here, on the main thread and outside any composition.
         // Created for the first time inside one, a state can't be read from another snapshot afterwards (the
@@ -80,7 +81,10 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
                     val ok = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                     // Back online (the connection now works, having not): a video that failed for want of it tries again.
-                    if (ok && !working) ConnectionRetry.connectionBack()
+                    if (ok && !working) {
+                        ConnectionRetry.connectionBack()
+                        NewVideos.checkNow(this@SkipiiApplication, 0L)
+                    }
                     working = ok
                 }
             },

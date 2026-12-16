@@ -529,6 +529,9 @@ fun LibraryScreen(
                 if (pinHistory) {
                     val all = TvSessions.collapse(lib.history.videos.distinctBy { it.id })
                     val query = historyQuery.trim()
+                    // Shorts up to 3 minutes are told apart by YouTube itself, in the background.
+                    val shortVersion = ShortCheck.version
+                    LaunchedEffect(all.size) { ShortCheck.warm(all.filter { it.durationSec in 61..200 }.map { it.id }) }
                     val matches = if (query.isEmpty()) all else all.filter { it.title.contains(query, ignoreCase = true) || it.channel.contains(query, ignoreCase = true) }
                     historyByDay(
                         matches, query, historyKind, columns, openHistory, openShorts,
@@ -686,9 +689,10 @@ private fun LazyListScope.historyByDay(
 ) {
     // Which of the history shows: shorts have rows of their own, and the rest is told apart by what it looks like.
     val videos = when (kind) {
-        0, 1 -> allVideos
-        3 -> allVideos.filter { historyKindOf(it) == 3 }
-        4 -> allVideos.filter { historyKindOf(it) == 4 }
+        0 -> allVideos
+        1 -> allVideos.filter { !looksLikeShort(it) }
+        3 -> allVideos.filter { !looksLikeShort(it) && historyKindOf(it) == 3 }
+        4 -> allVideos.filter { !looksLikeShort(it) && historyKindOf(it) == 4 }
         else -> emptyList()
     }
     val order = HistorySections.order
@@ -701,7 +705,7 @@ private fun LazyListScope.historyByDay(
         if (query.isEmpty() || s.item.title.contains(query, ignoreCase = true)) shortsByDay.getOrPut(s.date) { mutableListOf() } += s.item
     }
     // The Shorts filter lays them out just as All does (a row under each day), and also takes in any short that came as an ordinary card.
-    if (kind == 2) allVideos.filter { it.durationSec in 1..60 || ShortCheck.known(it.id) == true }.forEach { v ->
+    if (kind == 2) allVideos.filter { looksLikeShort(it) }.forEach { v ->
         val day = HistorySections.dateOf(v.id) ?: TvSessions.anchorOf(v.id)?.let(HistorySections::dateOf) ?: firstDay
         val row = shortsByDay.getOrPut(day) { mutableListOf() }
         if (row.none { it.id == v.id }) row += v
@@ -723,6 +727,9 @@ private fun LazyListScope.historyByDay(
         shortsByDay[day]?.let { row -> item(key = "shorts-$day") { HistoryShortsRow(row, onOpenShorts) } }
     }
 }
+
+/** A short that came as an ordinary card (up to a minute long, or confirmed by ShortCheck). */
+private fun looksLikeShort(v: VideoItem): Boolean = v.durationSec in 1..60 || ShortCheck.known(v.id) == true
 
 /**
  * What a history video is, from how it looks (YouTube gives no category): 3 music (a "- Topic" or VEVO channel, or a title

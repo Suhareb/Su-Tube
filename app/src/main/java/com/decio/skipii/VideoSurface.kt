@@ -74,11 +74,12 @@ fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
                 }
                 addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(v: View) {
+                        (v as? TextureView)?.let { Ambient.attached(it) }
                         // Before the hardware layer is built, so it adopts the kept texture.
                         val kept = SharedVideoTexture.texture ?: return
                         if (surfaceTexture !== kept) runCatching { setSurfaceTexture(kept) }
                     }
-                    override fun onViewDetachedFromWindow(v: View) {}
+                    override fun onViewDetachedFromWindow(v: View) { (v as? TextureView)?.let { Ambient.detached(it) } }
                 })
             }
         },

@@ -134,6 +134,9 @@ object AudioTracks {
         ).firstOrNull()
     }
 
+    /** Every quality of the track that plays for [info] (what an audio download offers). */
+    fun poolFor(info: StreamInfo): List<AudioStream> = chosenTrack(info)?.streams ?: usable(info)
+
     /** The stream to play for [info]: the chosen track's best (M4A first, then the highest bitrate). */
     fun pickStream(info: StreamInfo): AudioStream? {
         val pool = chosenTrack(info)?.streams ?: usable(info)

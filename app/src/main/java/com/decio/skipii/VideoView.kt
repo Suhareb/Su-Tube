@@ -370,6 +370,8 @@ fun VideoContent(
             }
         }
     }) {
+        // The bars round a video that doesn't fill the box take its colours (Ambient.kt), not plain black.
+        AmbientGlow(Modifier.fillMaxSize(), dim = 0.3f)
         Box(
             Modifier
                 // As large as fits in whatever box we're given. The portrait stage already has

@@ -181,7 +181,7 @@ class PlaybackService : MediaSessionService() {
                 // Saved on the phone: plays from its file, whatever the connection.
                 Downloads.item(item.mediaId)?.let { d ->
                     return@map item.buildUpon()
-                        .setUri(Uri.fromFile(java.io.File(d.video)))
+                        .setUri(d.uri)
                         .setMediaMetadata(
                             item.mediaMetadata.buildUpon()
                                 .setTitle(item.mediaMetadata.title ?: d.title)
@@ -570,9 +570,9 @@ internal class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         Downloads.item(mediaItem.mediaId)?.let { d ->
-            val files = androidx.media3.datasource.FileDataSource.Factory()
+            val files = DefaultDataSource.Factory(Downloads.appContext)
             val progressive = ProgressiveMediaSource.Factory(files)
-            val video = progressive.createMediaSource(mediaItem.buildUpon().setUri(Uri.fromFile(java.io.File(d.video))).build())
+            val video = progressive.createMediaSource(mediaItem.buildUpon().setUri(d.uri).build())
             val audio = d.audio?.let { progressive.createMediaSource(mediaItem.buildUpon().setUri(Uri.fromFile(java.io.File(it))).build()) }
             return if (audio == null) video else MergingMediaSource(true, true, video, audio)
         }

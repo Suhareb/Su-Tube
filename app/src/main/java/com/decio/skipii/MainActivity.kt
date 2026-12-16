@@ -173,6 +173,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppUpdate.checkIfDue()
+        // Coming back to the app: look for new videos at once, and set anything that failed to load going again.
+        NewVideos.checkNow(applicationContext)
+        FeedRetry.connectionBack()
     }
 
     override fun onResume() {

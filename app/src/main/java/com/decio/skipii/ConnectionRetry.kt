@@ -18,6 +18,9 @@ object ConnectionRetry {
 
     fun connectionBack() {
         // A moment for the connection to settle (DNS, the first requests) before asking again.
-        main.postDelayed({ hook?.invoke() }, 800)
+        main.postDelayed({
+            hook?.invoke()
+            FeedRetry.connectionBack()
+        }, 800)
     }
 }

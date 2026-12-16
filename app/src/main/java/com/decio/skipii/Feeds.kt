@@ -297,6 +297,28 @@ class FeedState(
         private set
     private var next: String? = null
     private var loaded = false
+    private var retries = 0
+    private var retryJob: Job? = null
+    init { FeedRetry.add(this) }
+
+    /** After a failure (no connection, say) tries again by itself: 3, 6, 12, 20 then 30 seconds on; not for a signed-out account. */
+    private fun scheduleRetry(t: Throwable) {
+        if (t is NotSignedInException || retries >= 6) return
+        retryJob?.cancel()
+        val wait = longArrayOf(3000, 6000, 12000, 20000, 30000, 30000)[retries++]
+        retryJob = scope.launch { kotlinx.coroutines.delay(wait); retryNow() }
+    }
+
+    /** Asks again for whatever last failed (the first page, or the next one). */
+    fun retryNow() {
+        if (error == null || loading) return
+        if (videos.isEmpty()) load(fresh = false)
+        else if (next != null) { error = null; loadMore() }
+    }
+
+    /** The connection is back: a failed load goes again right away, with its tries counted afresh. */
+    fun connectionBack() { retries = 0; retryJob?.cancel(); retryNow() }
+
     /** When the first page shown last landed (elapsedRealtime); 0 before. */
     private var landedAt = 0L
     /** Ids already put in front of the user this session (fresh-refresh feeds only). */
@@ -362,7 +384,8 @@ class FeedState(
                     }
                     it.videos.take(prefetchTop).forEach { v -> StreamCache.prefetch(v.id) }
                 }
-                .onFailure { error = friendly(it) }
+                .onFailure { error = friendly(it); scheduleRetry(it) }
+            if (result.isSuccess) retries = 0
             loading = false
             refreshing = false
         }
@@ -384,7 +407,8 @@ class FeedState(
                     if (freshOnRefresh && pick == null) added.forEach { v -> shown += v.id }
                     next = page.next
                 }
-                .onFailure { error = friendly(it) }
+                .onFailure { error = friendly(it); scheduleRetry(it) }
+            if (result.isSuccess) retries = 0
             loading = false
         }
     }
@@ -426,6 +450,13 @@ class FeedState(
         is YouTubeRefusedException -> t.localizedMessage
         else -> t.message?.takeIf { it.startsWith("YouTube") } ?: YouTube.friendlyError(t)
     }
+}
+
+/** Every list that exists, so a returning connection (or the app coming back) can set the failed ones going again. */
+object FeedRetry {
+    private val live = java.util.Collections.newSetFromMap(java.util.WeakHashMap<FeedState, Boolean>())
+    @Synchronized fun add(state: FeedState) { live += state }
+    @Synchronized fun connectionBack() = live.toList().forEach { it.connectionBack() }
 }
 
 /**

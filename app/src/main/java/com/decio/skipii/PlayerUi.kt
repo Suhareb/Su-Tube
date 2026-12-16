@@ -198,7 +198,17 @@ fun PlayerScreen(
         val start = if (g == null) StatusBlackFromUp else ((g.miniThumb.top - g.screen.height * (1f - StatusBlackFromUp)) / (g.miniThumb.top - g.stage.top))
         ramp(morph.progress.value, start.coerceIn(0f, StatusBlackEnd - 0.1f), StatusBlackEnd) * (1f - fold.value)
     }
-    LaunchedEffect(Unit) { snapshotFlow { blackStatus() > 0.5f }.collect { StatusBarOverVideo.on = it } }
+    // On a phone the status bar is no longer a black strip: the video's glow (Ambient.kt) or the page's tint runs
+    // up behind it, and the icons go white only over a dark glow. Wide windows keep the strip beside the rail.
+    val phone = layout == PlayerLayout.Phone
+    LaunchedEffect(phone) {
+        snapshotFlow {
+            if (phone) blackStatus() > 0.5f && Ambient.enabled && Ambient.frame != null && Ambient.dark else blackStatus() > 0.5f
+        }.collect { StatusBarOverVideo.on = it }
+    }
+    LaunchedEffect(state.expanded, state.fullscreen) {
+        if (state.expanded || state.fullscreen) Ambient.run { state.isPlaying }
+    }
     DisposableEffect(Unit) { onDispose { StatusBarOverVideo.on = false } }
 
     val pageColor = c.surface
@@ -239,6 +249,17 @@ fun PlayerScreen(
             // Collapsing: no hit target at all, so touches fall through to the mini-player.
             .then(if (interactive) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else Modifier),
     ) {
+        // The video's glow behind the stage and the status bar, fading into the page below the video.
+        if (phone && Ambient.enabled && Ambient.frame != null) {
+            val glowHeight = panelRestTop(state) + 36.dp
+            Box(
+                Modifier.fillMaxWidth().height(glowHeight)
+                    .graphicsLayer { alpha = ramp(morph.progress.value, DetailsFadeStart) },
+            ) {
+                AmbientGlow(Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to c.surface.panel())))
+            }
+        }
         // Soft tint behind the video, fading into the page.
         Box(
             Modifier.fillMaxWidth().height(520.dp)
@@ -466,7 +487,7 @@ fun PlayerScreen(
     }
     // Outside the morph's frame, so it never slides in with the card: it just fades over
     // whatever the status bar shows.
-    Box(
+    if (!phone) Box(
         Modifier
             .layout { measurable, constraints ->
                 // Wider than the player by [statusBleed], placed that far left.

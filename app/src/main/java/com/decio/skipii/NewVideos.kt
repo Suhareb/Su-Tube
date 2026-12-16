@@ -18,6 +18,8 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -25,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -70,6 +74,27 @@ object NewVideos {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        chain(context)
+    }
+
+    private val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    private val lock = Mutex()
+    private var lastRun = 0L
+
+    /**
+     * Android never runs periodic work more often than every 15 minutes, so each pass also books the next one 5
+     * minutes on (the system may still stretch that while the phone sleeps).
+     */
+    fun chain(context: Context) {
+        val request = OneTimeWorkRequestBuilder<NewVideoWorker>().setConstraints(net).setInitialDelay(5, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("new-videos-chain", ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** A pass right now (the app opened, the connection came back); skipped when one ran in the last [minGapMs]. */
+    fun checkNow(context: Context, minGapMs: Long = 90_000L) {
+        if (android.os.SystemClock.elapsedRealtime() - lastRun < minGapMs) return
+        val request = OneTimeWorkRequestBuilder<NewVideoWorker>().setConstraints(net).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("new-videos-now", ExistingWorkPolicy.KEEP, request)
     }
 
     /** Notifications allowed for the app and not blocked for "New videos". */
@@ -107,7 +132,10 @@ object NewVideos {
      * 2026-11-01), so the channels whose feed failed are filled in from the account's own
      * Subscriptions feed: one signed-in request, only in a pass where a feed failed.
      */
-    suspend fun check(context: Context) {
+    suspend fun check(context: Context) = lock.withLock { checkLocked(context) }
+
+    private suspend fun checkLocked(context: Context) {
+        lastRun = android.os.SystemClock.elapsedRealtime()
         val channels = Bells.on.values.toList()
         if (channels.isEmpty()) return
         val prefs = context.getSharedPreferences("bells", Context.MODE_PRIVATE)
@@ -299,6 +327,7 @@ class NewVideoWorker(context: Context, params: WorkerParameters) : CoroutineWork
         withContext(Dispatchers.IO) { NewVideos.check(applicationContext) }
         // Likes, followers, mentions and replies, from the account's notifications.
         runCatching { ActivityAlerts.check(applicationContext) }.onFailure { Log.w("Skipii", "alerts: check failed (${it.message})") }
+        NewVideos.chain(applicationContext)
         return Result.success()
     }
 }
