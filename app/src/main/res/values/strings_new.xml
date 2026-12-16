@@ -63,7 +63,7 @@
     <string name="api_key_hint" translatable="false">Paste key</string>
     <string name="ui_channel_analytics" translatable="false">Channel analytics</string>
     <string name="ui_ambient_title" translatable="false">Ambient mode</string>
-    <string name="ui_ambient_line" translatable="false">The video's colours glow behind it, over the status bar and in the bars round a video that doesn't fill the screen.</string>
+    <string name="ui_ambient_line" translatable="false">The video\'s colours glow behind it, over the status bar and in the bars round a video that doesn\'t fill the screen.</string>
     <string name="ui_swipe_ni_title" translatable="false">Swipe to dismiss in Home</string>
     <string name="ui_swipe_ni_line" translatable="false">Swipe a video to the left in the Home feed to mark it Not interested.</string>
     <string name="player_removed_watch_later" translatable="false">Removed from Watch later</string>
