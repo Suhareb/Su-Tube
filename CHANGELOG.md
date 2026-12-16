@@ -16,7 +16,42 @@
 
 # changes something people see or feel (faster, fewer errors); then say that.
 
-# \##1.23
+# 
+
+# \## v1.24
+
+#
+
+## ✨ New Features
+
+### Offline Downloads & Library
+* **Offline Video & Shorts Downloads:** Save videos for offline playback by long-pressing any video card (**Download for offline**), tapping the new **Download** button on the video action bar, or selecting **Download** inside the Shorts channel menu card.
+  * **Quality & Size Picker:** Tapping **Download** opens a quality selector showing exact or estimated file sizes from YouTube's stream data. Downloads store video and audio tracks in the app's private storage (automatically cleared if the app is uninstalled).
+  * **Queue & Progress:** Downloads process one at a time while others queue (`Waiting…`). The action button and menu rows display real-time download percentages (tapping cancels an active download; tapping a completed download removes it).
+  * **Offline Playback:** Saved videos play directly from local storage without an internet connection, loading cached titles and thumbnails while leaving online-only sections (likes, comments, related videos) empty until reconnected.
+* **Downloads Playlist & Storage Management:**
+  * **Library Integration:** **Downloads** now appears as the first tile in **Library › Playlists** (even when signed out or offline, provided videos are saved), replacing the old top Library section. Opens a standard playlist view with **Play all**, **Shuffle**, search, content-type chips (**Videos**, **Shorts**, **Music**), and channel/length filters.
+  * **Storage Breakdown Bar:** Displays space used by app downloads, other device usage, and free device space with exact totals at the top of the Downloads view.
+  * **Sorting & Quick Removal:** Added sort pills for **Newest added**, **Oldest added**, **Largest**, and **Smallest**. Swipe a video away or tap **Remove download** in its menu to delete its local files.
+
+### Shorts
+* **Shorts Audio Dubbing Toggle:** Added a dubbing button to the Shorts bar to switch between **Original audio** and **Dubbed** (matching your Settings audio language or device default). Your preference persists across all Shorts, restarts the active Short when toggled, and gracefully falls back to original audio if no dubbed track exists.
+* **Save to Playlist on Shorts:** Added a **Save to playlist** row at the top of the Shorts channel menu card (available when signed in), opening the same playlist sheet used on the standard video screen.
+
+### Playback, Channels & Comments
+* **Multiple Resume Points:** Tracks up to 8 separate viewing sessions per video (starting a new session after a 20-minute gap). Long-press any video card (including in History) and select **Continue from…** to jump to a specific timestamped viewing.
+* **Subscriptions "Catch Up":** Added a **Catch up** button next to the bell and account icons in Subscriptions. Choose a timeframe (last week, 1 month, or 2–5 months) and format (**Full videos** or **Shorts**) to filter out watched items from your history and queue/play the rest in chronological order (oldest first).
+* **Edit Your Comments:** Added an edit pencil icon next to **Reply** on your own comments and replies whenever YouTube provides edit metadata (typically immediately after posting or upon reopening comments), allowing you to update text directly on screen.
+* **Dynamic Channel Colors:** Channel screens now extract accent colors from the channel's profile picture and banner (automatically skipped if custom theme colors are enabled in **Customize**).
+* **In-App Bug Reports & Feature Requests:** Added a feedback form at the bottom of **Settings** with a **Bug / Feature request** toggle, title, and description. Tapping **Done** pre-fills an email to me with your app version and device model.
+
+## 🚀 Improvements
+* **Streamlined Video Action Bar:** Converted the **TV**, **Share**, **Transcript**, **Playlist**, and **Download** buttons under the video player into clean icon-only buttons (while keeping the like count visible).
+* **Watch Later Bookmark Icon:** Updated the Watch Later / Playlist button to display an outline bookmark when unsaved and a filled bookmark when saved.
+
+**Full Changelog**: https://github.com/Suhareb/Su-Tube/compare/v1.23...v1.24
+
+# \## v1.23
 
 #
 
