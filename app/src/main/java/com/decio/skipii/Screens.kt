@@ -531,7 +531,7 @@ fun LibraryScreen(
                     val query = historyQuery.trim()
                     // Shorts up to 3 minutes are told apart by YouTube itself, in the background.
                     val shortVersion = ShortCheck.version
-                    LaunchedEffect(all.size) { ShortCheck.warm(all.filter { it.durationSec in 61..200 }.map { it.id }) }
+                    ShortCheck.warm(all.filter { it.durationSec in 61..200 }.map { it.id })
                     val matches = if (query.isEmpty()) all else all.filter { it.title.contains(query, ignoreCase = true) || it.channel.contains(query, ignoreCase = true) }
                     historyByDay(
                         matches, query, historyKind, columns, openHistory, openShorts,
