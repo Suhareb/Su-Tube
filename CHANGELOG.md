@@ -16,7 +16,7 @@
 
 # changes something people see or feel (faster, fewer errors); then say that.
 
-#\##1.23
+# \##1.23
 
 #
 
@@ -37,6 +37,38 @@
 ## 📝 Behavior Notes
 * **Shorts Quality Reloading:** Changing the quality setting reloads the current Short at the selected resolution height.
 * **Swipe to Dismiss Availability:** Swipe gestures only trigger on feed cards where YouTube natively exposes the **Not interested** action (requires a signed-in feed).
+
+# \## v1.22
+
+#
+
+### New
+
+- **Customize on/off switch:** When turned on, **Customize** uses its own palette and overrides the theme colours from **Appearance** (only light/dark mode and AMOLED still carry over from Appearance). Turning it off reverts the app to Appearance's theme while keeping your Customize settings saved. Appearance also displays a note while Customize is active.
+- **Pinned preview:** The theme preview scrolls with the page until it reaches the title bar, then stays pinned at the top while you scroll through the remaining settings.
+- **Rain, snow, and petals:**
+  - **Show over the app:** Effects can now draw over the screens rather than only behind them.
+  - **Keep clear of videos and thumbnails:** Hides effects wherever they would cross a thumbnail or video player, and prevents glitter from appearing on them.
+  - **Show in Settings:** Adds an option to animate the Settings pages as well.
+  - **Presets:** Three new ready-made themes make use of these effects (**Winter snow**, **Cherry petals**, and **Rainy night**).
+- **Custom text colour:** Added a text colour option inside **Your own colours**.
+- **Panel theming:** The comments panel, video page, tab bar, and video cards now let your background gradient or picture show through. An opacity slider ranges from **Clear** (fully transparent) to **100%** (solid panel colour). All other areas—including Settings, channel, and playlist pages—remain standard.
+- **Posts interactions:** Added a **Like** button (tap again to unlike) and interactive poll voting with result bars and percentages once you vote.
+
+![Screenshot](https://raw.githubusercontent.com/Suhareb/Su-Tube/main/docs/screens/Screenshot_20261208-002539~2.jpg)
+
+### Improved
+
+- **Shorts grid:** Titles and view counts now sit at the bottom of each thumbnail over a dark fade.
+- **Video page:** **More videos** now uses the same wide-thumbnail cards as the home feed across both phone and tablet layouts.
+- **Translation:** Background downloads have been removed; the second caption language only translates if its language model is already downloaded on your phone. Comment translation is no longer remembered across videos and resets to off for each new video until you choose a language.
+- **Subscriptions Shorts filter:** Now displays the same two-column grid with thumbnail titles as the Shorts tab. Tapping a Short opens Shorts directly at that video.
+
+### Fixed
+
+- **Post comments ("none could be read"):** The loader now checks both the post's own page and its web page, tries every available comment loader on each, and follows empty first pages onward. If loading still fails, the error message now includes a short reason you can share for debugging.
+
+**Full Changelog**: https://github.com/Suhareb/Su-Tube/compare/v1.21...v1.22
 
 # \## v1.21
 
