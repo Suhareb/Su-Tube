@@ -29,6 +29,7 @@ object SearchHistory {
     }
 
     fun add(query: String) {
+        if (Incognito.on) return
         val q = query.trim()
         if (q.isEmpty()) return
         save(listOf(q) + entries.filterNot { it.equals(q, ignoreCase = true) })

@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
@@ -132,10 +134,17 @@ fun HomeScreen(
     shortsCard: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val signedIn = Account.signedIn
-    LaunchedEffect(signedIn) { if (signedIn) lib.home.ensureLoaded() }
+    LaunchedEffect(signedIn) { if (signedIn) lib.home.ensureLoaded() else lib.publicHome.ensureLoaded() }
     CollapsingHeaderLayout(
         resetKey = scrollToTop to lib.home.generation,
-        header = { ScreenHeader(title = "Su Tube", brandMark = true) { UpdateAction(); AccountAction(onAccount) } },
+        header = {
+            ScreenHeader(title = "Su Tube", brandMark = true) {
+                UpdateAction()
+                // Incognito on: a tap here turns it off.
+                if (Incognito.on) CircleAction(Icons.Rounded.VisibilityOff, stringResource(R.string.inc_turn_off)) { Incognito.toggle() }
+                AccountAction(onAccount)
+            }
+        },
     ) { top ->
         if (signedIn) {
             val home = lib.home
@@ -155,23 +164,32 @@ fun HomeScreen(
                 }
             }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard)
         } else {
-            LazyColumn(contentPadding = contentPadding.withTop(top)) {
-                item {
-                    EmptyState(
-                        icon = Icons.Rounded.Subscriptions,
-                        title = stringResource(R.string.ui_home_signed_out_title),
-                        body = stringResource(R.string.ui_home_signed_out_body),
-                        action = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                PillButton(stringResource(R.string.ui_sign_in_with_google), onSignIn)
-                                Spacer(Modifier.height(12.dp))
-                                TextLink(stringResource(R.string.ui_search_instead), onSearch)
-                            }
-                        },
-                    )
-                }
-            }
+            // Nobody signed in (or Incognito): public videos, with a note on top about what this is.
+            FeedList(lib.publicHome, contentPadding.withTop(top), onOpen, header = {
+                item(key = "publicNote") { PublicNote(onSignIn) }
+            }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard)
         }
+    }
+}
+
+/** The line above the public Home: what it is, and the way out of it (sign in, or turn Incognito off). */
+@Composable
+private fun PublicNote(onSignIn: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val incognito = Incognito.on
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(22.dp)).background(c.surfaceContainerHigh).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (incognito) Icons.Rounded.VisibilityOff else Icons.Rounded.Public, null, tint = c.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            stringResource(if (incognito) R.string.inc_note else R.string.pub_note),
+            color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        PillButton(stringResource(if (incognito) R.string.inc_turn_off_short else R.string.ui_sign_in), { if (incognito) Incognito.toggle() else onSignIn() })
     }
 }
 
@@ -456,7 +474,7 @@ fun LibraryScreen(
             Column {
                 // Signed in: the notifications bell stays at the top; the profile moves into the greeting below.
                 ScreenHeader(title = stringResource(R.string.ui_library_title)) { if (signedIn) InboxBell() else AccountAction(onAccount) }
-                if (signedIn && !pinHistory) LibraryHero(onSettings = onAccount)
+                if (Account.profile != null && !pinHistory) LibraryHero(onSettings = onAccount)
                 if (pinHistory) {
                     historyHeader()
                     HistorySearchField(historyQuery) { historyQuery = it }
@@ -487,7 +505,12 @@ fun LibraryScreen(
             LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
                 if (!signedIn) {
                     item {
-                        EmptyState(
+                        if (Incognito.on) EmptyState(
+                            icon = Icons.Rounded.VisibilityOff,
+                            title = stringResource(R.string.inc_library_title),
+                            body = stringResource(R.string.inc_library_body),
+                            action = { PillButton(stringResource(R.string.inc_turn_off_short), { Incognito.toggle() }) },
+                        ) else EmptyState(
                             icon = Icons.Rounded.VideoLibrary,
                             title = stringResource(R.string.ui_library_signed_out_title),
                             body = stringResource(R.string.ui_library_signed_out_body),
@@ -805,26 +828,30 @@ private fun LibraryHero(onSettings: () -> Unit) {
                     openChannel("https://www.youtube.com/" + if (handle.startsWith("@")) handle else "@$handle")
                 }
             } else Spacer(Modifier.width(1.dp))
+            // Between the two: Incognito (just the icon; it's filled while it's on).
+            HeroButton(Icons.Rounded.VisibilityOff, null, primary = Incognito.on, description = stringResource(R.string.inc_button)) { Incognito.toggle() }
             HeroButton(Icons.Rounded.Settings, stringResource(R.string.settings_title), primary = false, onClick = onSettings)
         }
     }
 }
 
 @Composable
-private fun HeroButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, primary: Boolean, onClick: () -> Unit) {
+private fun HeroButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String?, primary: Boolean, description: String? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier
             .pressable(pressedScale = 0.96f, onClick = onClick)
             .clip(CircleShape)
             .background(if (primary) c.primaryContainer else c.surfaceContainerHigh)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .padding(horizontal = if (label != null) 18.dp else 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (primary) c.onPrimaryContainer else c.onSurface
-        Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Icon(icon, description ?: label, tint = tint, modifier = Modifier.size(19.dp))
+        if (label != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
     }
 }
 

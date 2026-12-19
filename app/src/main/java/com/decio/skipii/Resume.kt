@@ -97,6 +97,7 @@ object ResumeStore {
     }
 
     fun save(id: String, positionMs: Long, durationMs: Long) {
+        if (Incognito.on) return
         if (id.isBlank() || durationMs <= 0 || durationMs == C.TIME_UNSET) return
         if (positionMs < EDGE_MS || positionMs > durationMs - EDGE_MS) {
             // Barely started or essentially finished: nothing to resume.

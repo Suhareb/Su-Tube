@@ -167,7 +167,20 @@ class FullscreenSliders(context: Context) {
         return toSlider(((system - 1) / 254f).coerceIn(0f, 1f))
     }
 
+    private val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+
+    /** Back in fullscreen: the brightness last set here comes back (the system's stays until one was set). */
+    fun restoreBrightness() {
+        val saved = prefs.getFloat("fs_brightness", -1f)
+        if (saved >= 0f) applyBrightness(saved)
+    }
+
     private fun setBrightness(slider: Float) {
+        prefs.edit().putFloat("fs_brightness", slider.coerceIn(0f, 1f)).apply()
+        applyBrightness(slider)
+    }
+
+    private fun applyBrightness(slider: Float) {
         val window = activity?.window ?: return
         // Never fully 0: some screens go black at 0 and the slider would look broken.
         window.attributes = window.attributes.apply { screenBrightness = fromSlider(slider).coerceAtLeast(0.002f) }
@@ -219,7 +232,10 @@ private const val UpFlick = 1100f
 fun rememberFullscreenSliders(): FullscreenSliders {
     val context = LocalContext.current
     val sliders = remember(context) { FullscreenSliders(context) }
-    DisposableEffect(sliders) { onDispose { sliders.releaseBrightness() } }
+    DisposableEffect(sliders) {
+        sliders.restoreBrightness()
+        onDispose { sliders.releaseBrightness() }
+    }
     // The pill fades a moment after the finger stops.
     LaunchedEffect(sliders.touchedAt, sliders.active) {
         if (sliders.active == null && sliders.shown != null) { delay(700); sliders.hide() }

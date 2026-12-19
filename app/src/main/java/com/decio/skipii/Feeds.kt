@@ -74,6 +74,7 @@ object RecentWatched {
         private set
 
     fun record(item: VideoItem) {
+        if (Incognito.on) return
         items.removeAll { it.first.id == item.id }
         items.add(0, item to System.currentTimeMillis())
         while (items.size > 20) items.removeAt(items.size - 1)
@@ -470,6 +471,8 @@ object FeedRetry {
 @Stable
 class LibraryData(scope: CoroutineScope, context: Context) {
     val home = FeedState(scope, prefetchTop = 2, freshOnRefresh = true) { InnerTube.home(it) }
+    /** Home when nobody is signed in (or in Incognito): public videos. */
+    val publicHome = FeedState(scope, prefetchTop = 2, freshOnRefresh = true) { InnerTube.publicHome(it) }
     val subscriptions = FeedState(scope, prefetchTop = 2) { InnerTube.subscriptionsFeed(it) }
     // YouTube can take a while to list what was just watched, so the first page also carries what this phone played.
     val history = FeedState(scope) { token ->

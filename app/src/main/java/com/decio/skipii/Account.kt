@@ -127,7 +127,8 @@ class YouTubeRefusedException(val code: Int) : IOException(
 object Account {
     var profile by mutableStateOf<Profile?>(null)
         private set
-    val signedIn get() = profile != null
+    /** An account is signed in and not hidden by [Incognito]; false in Incognito, so the app acts as if signed out. */
+    val signedIn get() = profile != null && !Incognito.on
 
     /** The accounts signed in besides the active one (each switchable), in the order they were added. */
     var others by mutableStateOf<List<OtherAccount>>(emptyList())
@@ -335,6 +336,7 @@ object Account {
 
     /** youtube.com's own request signature: SHA-1 of "timestamp SAPISID origin". */
     internal fun authorization(origin: String = ORIGIN): String? {
+        if (Incognito.on) return null
         val ts = System.currentTimeMillis() / 1000
         fun hash(secret: String): String {
             val digest = MessageDigest.getInstance("SHA-1").digest("$ts $secret $origin".toByteArray())
@@ -484,6 +486,27 @@ object InnerTube {
         val root = post("browse", body)
         val page = parseFeed(root)
         if (next == null) page.copy(chips = parseHomeChips(root)) else page
+    }
+
+    /**
+     * Home for no account (signed out, or Incognito): YouTube's own page for a visitor if it has videos on it,
+     * else what's most watched this week. Public videos only, nothing tied to anyone. A next-page token that
+     * starts with "s:" belongs to the search fallback.
+     */
+    suspend fun publicHome(next: String? = null): FeedPage = withContext(Dispatchers.IO) {
+        if (next != null && next.startsWith("s:")) {
+            val page = parseFeed(post("search", JSONObject().put("continuation", next.removePrefix("s:")), anonymous = true))
+            return@withContext page.copy(next = page.next?.let { "s:$it" })
+        }
+        if (next != null) {
+            val page = parseFeed(post("browse", JSONObject().put("continuation", next), anonymous = true))
+            return@withContext page
+        }
+        val root = runCatching { post("browse", JSONObject().put("browseId", "FEwhat_to_watch"), anonymous = true) }.getOrNull()
+        val own = root?.let { parseFeed(it) }
+        if (own != null && own.videos.isNotEmpty()) return@withContext own.copy(chips = emptyList())
+        val popular = parseFeed(post("search", JSONObject().put("query", "trending").put("params", searchParams(date = 3, length = null, sort = 3)), anonymous = true))
+        popular.copy(next = popular.next?.let { "s:$it" })
     }
 
     /**
@@ -1029,6 +1052,8 @@ object InnerTube {
      * gives no tracking links. Returns the session for [pingWatchtime], or null if none did.
      */
     fun startWatch(videoId: String): WatchSession? {
+        // Signed out or Incognito: nothing goes into anyone's history.
+        if (!Account.signedIn) return null
         val failures = ArrayList<String>()
         runCatching { post("player", JSONObject().put("videoId", videoId)) }
             .onSuccess { response ->
@@ -1074,6 +1099,7 @@ object InnerTube {
      * recommendations are built on this watch time.
      */
     fun pingWatchtime(session: WatchSession, positionSec: Double, starts: List<Double>, ends: List<Double>, playing: Boolean, elapsedSec: Double, final: Boolean) {
+        if (Incognito.on) return
         fun f(x: Double) = String.format(java.util.Locale.US, "%.3f", x)
         val rt = f(elapsedSec)
         val query = buildString {
