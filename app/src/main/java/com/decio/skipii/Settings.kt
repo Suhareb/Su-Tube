@@ -2028,7 +2028,7 @@ private fun AboutPage(player: PlayerState) {
     Spacer(Modifier.height(14.dp))
     val scope = rememberCoroutineScope()
     val shareTitle = stringResource(R.string.settings_crash_share)
-    Joined(5) { i, shape ->
+    Joined(6) { i, shape ->
         if (i == 0) {
             LinkSetting("version", shape, Icons.Rounded.SystemUpdateAlt, stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), updateStatus()) {
                 if (AppUpdate.available != null) whatsNew = true else AppUpdate.checkNow()
@@ -2055,6 +2055,12 @@ private fun AboutPage(player: PlayerState) {
                 "history_sync", shape, Icons.Rounded.Refresh, stringResource(R.string.settings_history_sync_title),
                 WatchSync.status ?: stringResource(R.string.settings_history_sync_none),
             ) { }
+        } else if (i == 4) {
+            // What the last check for new videos found; a tap checks right now.
+            LinkSetting(
+                "new_video_checks", shape, Icons.Rounded.Refresh, stringResource(R.string.settings_nv_title),
+                NewVideos.status ?: stringResource(R.string.settings_nv_none),
+            ) { NewVideos.checkNow(context, 0L) }
         } else {
             LinkSetting("source", shape, Icons.Rounded.Code, stringResource(R.string.settings_source), stringResource(R.string.settings_source_line)) {
                 context.openOrSay(Intent(Intent.ACTION_VIEW, Uri.parse(SourceUrl))) { player.actionMessage = it }

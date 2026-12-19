@@ -87,10 +87,23 @@ object NewVideos {
      * Android never runs periodic work more often than every 15 minutes, so each pass also books the next one 5
      * minutes on (the system may still stretch that while the phone sleeps).
      */
-    fun chain(context: Context) {
-        val request = OneTimeWorkRequestBuilder<NewVideoWorker>().setConstraints(net).setInitialDelay(5, TimeUnit.MINUTES).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("new-videos-chain", ExistingWorkPolicy.REPLACE, request)
+    fun chain(context: Context, slot: Int = 0) {
+        // Two names, taken in turn: a pass books the next under the other name, because replacing work under its
+        // own name while it runs would stop the pass itself.
+        val request = OneTimeWorkRequestBuilder<NewVideoWorker>().setConstraints(net).setInitialDelay(5, TimeUnit.MINUTES)
+            .setInputData(workDataOf("slot" to slot)).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("new-videos-chain-$slot", ExistingWorkPolicy.REPLACE, request)
     }
+
+    /** What the last check found, for Settings > About (null: none yet). */
+    var status by mutableStateOf<String?>(null)
+        private set
+
+    private fun note(text: String) {
+        status = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date()) + " · " + text
+    }
+
+    internal fun noteFailure(t: Throwable) = note("check failed (${t.message ?: t.javaClass.simpleName})")
 
     /** A pass right now (the app opened, the connection came back); skipped when one ran in the last [minGapMs]. */
     fun checkNow(context: Context, minGapMs: Long = 90_000L) {
@@ -166,7 +179,7 @@ object NewVideos {
     private suspend fun checkLocked(context: Context) {
         lastRun = android.os.SystemClock.elapsedRealtime()
         val channels = Bells.on.values.toList()
-        if (channels.isEmpty()) return
+        if (channels.isEmpty()) { note("no channel has its bell on"); return }
         val prefs = context.getSharedPreferences("bells", Context.MODE_PRIVATE)
         val gate = Semaphore(4)
         val results = coroutineScope {
@@ -188,6 +201,10 @@ object NewVideos {
                 .onFailure { Log.w(TAG, "new videos: Subscriptions feed failed too (${it.message})") }
         }
         Log.i(TAG, "new videos: checked ${channels.size} channels, $found new")
+        note(
+            "${channels.size} channels, $found new" + (if (failed.isNotEmpty()) ", ${failed.size} feeds failed" else "") +
+                (if (!canNotify(context)) " · notifications are blocked in Android settings" else ""),
+        )
     }
 
     private fun checkChannel(context: Context, prefs: android.content.SharedPreferences, ch: BellChannel): Int {
@@ -352,11 +369,18 @@ object NewVideos {
 /** The 15-minute pass: the daily bell sync (signed in), then the feeds. Signing out clears the bells. */
 class NewVideoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        runCatching { Bells.syncIfDue() }.onFailure { Log.w("Skipii", "bells: sync failed (${it.message})") }
-        withContext(Dispatchers.IO) { NewVideos.check(applicationContext) }
-        // Likes, followers, mentions and replies, from the account's notifications.
-        runCatching { ActivityAlerts.check(applicationContext) }.onFailure { Log.w("Skipii", "alerts: check failed (${it.message})") }
-        NewVideos.chain(applicationContext)
+        val slot = inputData.getInt("slot", -1)
+        try {
+            runCatching { Bells.syncIfDue() }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; Log.w("Skipii", "bells: sync failed (${it.message})") }
+            // One failing step never stops the next one (or the next pass).
+            runCatching { withContext(Dispatchers.IO) { NewVideos.check(applicationContext) } }
+                .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; Log.w("Skipii", "new videos: check failed (${it.message})"); NewVideos.noteFailure(it) }
+            // Likes, followers, mentions and replies, from the account's notifications.
+            runCatching { ActivityAlerts.check(applicationContext) }
+                .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; Log.w("Skipii", "alerts: check failed (${it.message})") }
+        } finally {
+            NewVideos.chain(applicationContext, if (slot == 0) 1 else 0)
+        }
         return Result.success()
     }
 }
