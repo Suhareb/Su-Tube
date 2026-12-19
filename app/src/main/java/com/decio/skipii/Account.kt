@@ -1120,8 +1120,8 @@ object InnerTube {
                 // streams neither (no live playback, as in search), and full movies/TV aren't
                 // wanted (Derek), so none of them is ever shown.
                 "videoRenderer", "gridVideoRenderer", "compactVideoRenderer", "playlistVideoRenderer" ->
-                    if (!isMembersOnly(obj) && !isLive(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
-                "lockupViewModel" -> if (obj.optString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" && !isMembersOnly(obj) && !isLive(obj) && !isMovie(obj)) {
+                    if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
+                "lockupViewModel" -> if (obj.optString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" && !isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) {
                     parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
                 }
                 // Only the feed's own "load more" item (old and new names); chip filters
@@ -1247,9 +1247,9 @@ object InnerTube {
         (o.optJSONObject("content") ?: o).walk { key, obj ->
             when (key) {
                 "videoRenderer", "gridVideoRenderer" ->
-                    if (!isMembersOnly(obj) && !isLive(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
+                    if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
                 "lockupViewModel" -> when (obj.optString("contentType")) {
-                    "LOCKUP_CONTENT_TYPE_VIDEO" -> if (!isMembersOnly(obj) && !isLive(obj) && !isMovie(obj)) parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
+                    "LOCKUP_CONTENT_TYPE_VIDEO" -> if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
                     else -> playlistOf(key, obj)?.let { playlists.putIfAbsent(it.id, it) }
                 }
                 "shortsLockupViewModel", "reelItemRenderer" -> parseShortLockup(obj)?.let { shorts.putIfAbsent(it.id, it) }
@@ -1318,11 +1318,21 @@ object InnerTube {
     }
 
     /**
-     * A live or upcoming stream (Skipii plays neither, as search already drops them). Lockups: a
+     * A live or upcoming stream (Skipii plays live now, not upcoming). Lockups: a
      * LIVE badge on the THUMBNAIL ("LIVE" / "Now playing"); an avatar's `liveData` only means the
      * channel is live now and its other videos play fine. Older renderers: BADGE_STYLE_TYPE_LIVE_NOW,
      * the time overlay styled LIVE / UPCOMING, or `upcomingEventData` (the markers NewPipe reads).
      */
+    /** A stream that hasn't started: nothing to play yet, so feeds leave it out. */
+    internal fun isUpcoming(o: JSONObject): Boolean {
+        if (o.has("upcomingEventData")) return true
+        if (o.collectStrings("style").any { it == "UPCOMING" }) return true
+        return o.optJSONObject("contentImage")?.collectStrings("text")?.any { it.equals("UPCOMING", ignoreCase = true) } == true
+    }
+
+    /** A stream that is on right now: shown on the cards, with a LIVE badge, and played from its HLS link. */
+    internal fun isLiveNow(o: JSONObject): Boolean = isLive(o) && !isUpcoming(o)
+
     internal fun isLive(o: JSONObject): Boolean {
         if (o.has("upcomingEventData")) return true
         if (o.collectStrings("style").any { it == "BADGE_STYLE_TYPE_LIVE_NOW" || it == "LIVE" || it == "UPCOMING" }) return true
@@ -1387,6 +1397,7 @@ object InnerTube {
             uploaded = o.text("publishedTimeText") ?: infoRuns.firstOrNull { it.contains("ago") },
             feedback = feedbackOf(o),
             watchedPercent = watchedPercentOf(o),
+            live = isLiveNow(o),
         )
     }
 
@@ -1430,6 +1441,7 @@ object InnerTube {
             uploaded = parts.firstOrNull { it.contains("ago") },
             feedback = feedbackOf(o),
             watchedPercent = watchedPercentOf(o),
+            live = isLiveNow(o),
         )
     }
 

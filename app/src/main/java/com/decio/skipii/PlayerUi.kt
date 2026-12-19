@@ -198,13 +198,12 @@ fun PlayerScreen(
         val start = if (g == null) StatusBlackFromUp else ((g.miniThumb.top - g.screen.height * (1f - StatusBlackFromUp)) / (g.miniThumb.top - g.stage.top))
         ramp(morph.progress.value, start.coerceIn(0f, StatusBlackEnd - 0.1f), StatusBlackEnd) * (1f - fold.value)
     }
-    // On a phone the status bar is no longer a black strip: the video's glow (Ambient.kt) or the page's tint runs
-    // up behind it, and the icons go white only over a dark glow. Wide windows keep the strip beside the rail.
+    // The status bar is no longer a black strip on any layout (phone, tablet, open foldable): the video's glow
+    // (Ambient.kt) or the page's tint runs up behind it, and the icons go white only over a dark glow.
     val phone = layout == PlayerLayout.Phone
-    LaunchedEffect(phone) {
-        snapshotFlow {
-            if (phone) blackStatus() > 0.5f && Ambient.enabled && Ambient.frame != null && Ambient.dark else blackStatus() > 0.5f
-        }.collect { StatusBarOverVideo.on = it }
+    LaunchedEffect(Unit) {
+        snapshotFlow { blackStatus() > 0.5f && Ambient.enabled && Ambient.frame != null && Ambient.dark }
+            .collect { StatusBarOverVideo.on = it }
     }
     LaunchedEffect(state.expanded, state.fullscreen) {
         if (state.expanded || state.fullscreen) Ambient.run { state.isPlaying }
@@ -250,8 +249,10 @@ fun PlayerScreen(
             .then(if (interactive) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else Modifier),
     ) {
         // The video's glow behind the stage and the status bar, fading into the page below the video.
-        if (phone && Ambient.enabled && Ambient.frame != null) {
-            val glowHeight = panelRestTop(state) + 36.dp
+        if (Ambient.enabled && Ambient.frame != null) {
+            // Down to under the video wherever it sits: the morph knows its bottom edge on every layout.
+            val density = LocalDensity.current
+            val glowHeight = (morph.geometry?.let { with(density) { it.stage.bottom.toDp() } + 10.dp } ?: panelRestTop(state)) + 36.dp
             Box(
                 Modifier.fillMaxWidth().height(glowHeight)
                     .graphicsLayer { alpha = ramp(morph.progress.value, DetailsFadeStart) },
@@ -497,8 +498,9 @@ fun PlayerScreen(
             }
             .height(top)
             .graphicsLayer { alpha = blackStatus() }
-            .background(Color.Black),
-    )
+            // Beside the rail the status bar takes the video's glow too (the theme's page colour until there is one).
+            .background(if (Ambient.enabled && Ambient.frame != null) Color.Black else c.surface),
+    ) { AmbientGlow(Modifier.fillMaxSize(), dim = 0.3f) }
 }
 
 /**

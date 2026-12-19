@@ -62,6 +62,8 @@ data class VideoItem(
     val publishedMs: Long? = null,
     /** How much of it this account has watched, as YouTube reports it (1 to 100); null when none or unknown. */
     val watchedPercent: Int? = null,
+    /** A live stream that's on now (it has no length; the cards say LIVE). */
+    val live: Boolean = false,
 )
 
 /** Tokens YouTube puts on a signed-in card for its feedback items; sent back as they are ([InnerTube.sendFeedback]). */
@@ -210,6 +212,7 @@ object YouTube {
     suspend fun details(id: String, wait: Boolean = true): VideoDetails = withContext(Dispatchers.IO) {
         val info = if (wait) BotCheck.retrying(id) { StreamCache.getOrLoad(id) } else BotCheck.withoutWaiting(id) { StreamCache.getOrLoad(id) }
         val picked = StreamSelection.pick(info)
+        val live = info.streamType == StreamType.LIVE_STREAM || info.streamType == StreamType.AUDIO_LIVE_STREAM
         VideoDetails(
             item = VideoItem(
                 id = id,
@@ -218,10 +221,11 @@ object YouTube {
                 channelUrl = info.uploaderUrl,
                 thumbnail = info.thumbnails.bestUrl(),
                 avatar = info.uploaderAvatars.bestUrl(targetWidth = 96),
-                durationSec = info.duration,
+                durationSec = info.duration.coerceAtLeast(0),
                 views = info.viewCount,
                 uploaded = uploadedText(info.textualUploadDate, info.uploadDate),
                 publishedMs = info.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+                live = live,
             ),
             description = descriptionParts(info.description).first,
             descriptionLinks = descriptionParts(info.description).second,
@@ -230,7 +234,8 @@ object YouTube {
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoItem() },
             audioTracks = AudioTracks.options(info),
             audioTrackId = AudioTracks.resolve(info),
-            playable = picked.isPlayable,
+            // A live stream has no files to pick from: it plays from its HLS link (PlaybackService).
+            playable = picked.isPlayable || (live && !info.hlsUrl.isNullOrBlank()),
             quality = picked.playedHeight?.let { "${it}p" },
             qualities = StreamSelection.heights(info),
             aspect = (if (picked.usesSeparate) picked.video else picked.muxed)
@@ -268,8 +273,8 @@ object YouTube {
     }
 
     private fun StreamInfoItem.toVideoItem(): VideoItem? {
-        // Live and upcoming entries need HLS handling that isn't built yet.
-        if (streamType != StreamType.VIDEO_STREAM) return null
+        // Videos and streams that are live now; anything else (upcoming, audio-only live) is left out.
+        if (streamType != StreamType.VIDEO_STREAM && streamType != StreamType.LIVE_STREAM) return null
         val id = runCatching { service.streamLHFactory.getId(url) }.getOrNull() ?: return null
         return VideoItem(
             id = id,
@@ -278,10 +283,11 @@ object YouTube {
             channelUrl = uploaderUrl,
             thumbnail = thumbnails.bestUrl(),
             avatar = uploaderAvatars.bestUrl(targetWidth = 96),
-            durationSec = duration,
+            durationSec = duration.coerceAtLeast(0),
             views = viewCount,
             uploaded = uploadedText(textualUploadDate, uploadDate),
             publishedMs = uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+            live = streamType == StreamType.LIVE_STREAM,
         )
     }
 

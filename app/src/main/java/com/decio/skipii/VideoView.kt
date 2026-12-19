@@ -600,11 +600,14 @@ fun VideoContent(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             val shownMs = scrubPreview ?: state.positionMs
-                            Text(formatDuration(shownMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(
-                                " / " + formatDuration(state.durationMs),
-                                color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                            )
+                            if (state.live) LivePill(behind = state.liveBehind, onClick = { state.goLive() })
+                            else {
+                                Text(formatDuration(shownMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(
+                                    " / " + formatDuration(state.durationMs),
+                                    color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                )
+                            }
                             state.chapterAt(shownMs)?.let {
                                 Text(
                                     " · $it", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
@@ -757,12 +760,17 @@ fun AudioOnlyStage(
             ) {
                 var scrubPreview by remember { mutableStateOf<Long?>(null) }
                 Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatDuration(scrubPreview ?: state.positionMs), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        " / " + formatDuration(state.durationMs),
-                        color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (state.live) {
+                        LivePill(behind = state.liveBehind, onClick = { state.goLive() })
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        Text(formatDuration(scrubPreview ?: state.positionMs), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            " / " + formatDuration(state.durationMs),
+                            color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     state.askSegment?.let { ask -> SkipSegmentPill(ask, enabled = interactive) { state.skipSegment(ask) } }
                 }
                 Scrubber(

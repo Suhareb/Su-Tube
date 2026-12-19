@@ -704,7 +704,8 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
                     )
                     Text(" · ", color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
-                Text(
+                if (player.live) LivePill(behind = false, onClick = { player.goLive() })
+                else Text(
                     "${formatDuration(player.positionMs)} / ${formatDuration(player.durationMs)}",
                     color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
@@ -874,7 +875,8 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The time on the left, the chapter on the right (Derek: a right thumb scrubbing hid the time).
-            Text(
+            if (player.live) LivePill(behind = false, onClick = { player.goLive() })
+            else Text(
                 "${formatDuration(shownMs)} / ${formatDuration(player.durationMs)}",
                 color = c.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
             )

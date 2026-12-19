@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import java.util.Locale
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,15 +265,32 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22) {
 }
 
 @Composable
-fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = false) {
-    if (seconds <= 0) return
+fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = false, live: Boolean = false) {
+    if (seconds <= 0 && !live) return
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.72f))
+            .background(if (live) Color(0xFFD50000) else Color.Black.copy(alpha = 0.72f))
             .padding(horizontal = if (small) 7.dp else 9.dp, vertical = if (small) 2.dp else 4.dp),
     ) {
-        Text(formatDuration(seconds * 1000), color = Color.White, fontSize = if (small) 11.sp else 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (live) "LIVE" else formatDuration(seconds * 1000), color = Color.White,
+            fontSize = if (small) 11.sp else 12.sp, fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** The player's time for a live stream: a red LIVE (dimmed when playing behind the edge); a tap goes to the edge. */
+@Composable
+fun LivePill(behind: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (behind) Color.White.copy(alpha = 0.22f) else Color(0xFFD50000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text("LIVE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -398,7 +416,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
     ) {
         Box(Modifier.lookMask()) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 23)
-            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp), live = video.live)
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart), serverPercent = video.watchedPercent)
             QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(10.dp))
         }
@@ -474,7 +492,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, queueSwipe: Boolean = true, 
     ) {
         Box(Modifier.width(140.dp)) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f).lookMask(), radius = 16)
-            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true)
+            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true, live = video.live)
             if (queueSwipe) QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(6.dp), small = true)
         }
         Spacer(Modifier.width(12.dp))

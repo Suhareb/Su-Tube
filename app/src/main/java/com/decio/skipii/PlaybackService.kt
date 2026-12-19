@@ -577,6 +577,13 @@ internal class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory
             return if (audio == null) video else MergingMediaSource(true, true, video, audio)
         }
         val info = StreamCache.get(mediaItem.mediaId) ?: return fallback.createMediaSource(mediaItem)
+        // A live stream has no files, only its HLS playlist (adaptive by itself); it plays from near the live edge.
+        if ((info.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM || info.streamType == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM) && !info.hlsUrl.isNullOrBlank()) {
+            Log.i("Skipii", "media source ${mediaItem.mediaId}: live (HLS)")
+            return androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSourceFactory)
+                .setAllowChunklessPreparation(true)
+                .createMediaSource(mediaItem.buildUpon().setUri(info.hlsUrl).setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()).build())
+        }
         val picked = StreamSelection.pick(info)
         // Auto: every quality as one adaptive set. A chosen quality stays pinned below.
         if (QualityPreference.height == null && picked.audio != null) {

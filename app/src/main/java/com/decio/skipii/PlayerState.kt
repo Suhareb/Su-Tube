@@ -54,6 +54,10 @@ class PlayerState(private val scope: CoroutineScope) {
         private set
 
     var isPlaying by mutableStateOf(false)
+    /** What plays is a live stream: no length, no seeking, the time shows LIVE, and a tap on it jumps to the live edge. */
+    var live by mutableStateOf(false)
+    /** Playing well behind the live edge (more than 10 seconds). */
+    var liveBehind by mutableStateOf(false)
         private set
     var isBuffering by mutableStateOf(false)
         private set
@@ -734,6 +738,13 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
+    /** Back to the live edge of a stream. */
+    fun goLive() {
+        val player = controller ?: return
+        player.seekToDefaultPosition()
+        if (!player.isPlaying) player.play()
+    }
+
     fun togglePlay() {
         val player = controller ?: return
         if (player.isPlaying) player.pause() else {
@@ -956,6 +967,8 @@ class PlayerState(private val scope: CoroutineScope) {
     internal fun syncFromPlayer() {
         val player = controller ?: return
         isPlaying = player.isPlaying
+        live = player.isCurrentMediaItemLive || current?.live == true
+        liveBehind = live && player.currentLiveOffset.let { it != androidx.media3.common.C.TIME_UNSET && it > 10_000L }
         // While the service refetches refused links the player sits idle; show the spinner.
         isBuffering = player.playbackState == Player.STATE_BUFFERING || StreamRecovery.recovering == current?.id
         positionMs = player.currentPosition.coerceAtLeast(0L)
