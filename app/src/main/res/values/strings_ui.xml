@@ -212,6 +212,27 @@
     <string name="inbox_empty" translatable="false">No notifications yet.</string>
     <string name="inbox_error" translatable="false">Couldn\'t load your notifications.</string>
     <string name="settings_history_sync_title" translatable="false">YouTube history sync</string>
+    <string name="settings_haptics" translatable="false">Haptics</string>
+    <string name="haptics_line" translatable="false">Small, quiet vibrations that confirm what you do. Turn this off to silence all of them.</string>
+    <string name="haptics_strength_title" translatable="false">Intensity</string>
+    <string name="haptics_strength_line" translatable="false">Picking one plays it.</string>
+    <string name="haptics_light" translatable="false">Light</string>
+    <string name="haptics_medium" translatable="false">Medium</string>
+    <string name="haptics_strong" translatable="false">Strong</string>
+    <string name="haptics_test_title" translatable="false">Try it</string>
+    <string name="haptics_test_line" translatable="false">Plays a success buzz at the intensity you picked.</string>
+    <string name="haptics_where" translatable="false">Where it is used</string>
+    <string name="haptics_cat_player" translatable="false">Player</string>
+    <string name="haptics_cat_player_line" translatable="false">Play, pause, next, fullscreen, lock, speed, double-tap seek, hold for 2x, brightness and volume.</string>
+    <string name="haptics_cat_ui" translatable="false">Navigation and general</string>
+    <string name="haptics_cat_ui_line" translatable="false">Tabs, switches, long-presses and drags in lists.</string>
+    <string name="haptics_cat_shorts" translatable="false">Shorts and feed</string>
+    <string name="haptics_cat_shorts_line" translatable="false">Swiping to the next Short, liking and subscribing in Shorts.</string>
+    <string name="haptics_cat_downloads" translatable="false">Downloads</string>
+    <string name="haptics_cat_downloads_line" translatable="false">Started, finished, failed, cancelled and deleted. Never while it progresses.</string>
+    <string name="haptics_cat_content" translatable="false">Comments and actions</string>
+    <string name="haptics_cat_content_line" translatable="false">Like, subscribe, bell, save, comment, reply and copy.</string>
+    <string name="haptics_note" translatable="false">Android\'s own touch feedback setting still applies: if it is off in system settings, most of these stay quiet. Nothing vibrates while the app is in the background.</string>
     <string name="settings_nv_title" translatable="false">New-video notifications</string>
     <string name="settings_nv_none" translatable="false">Not checked yet. Tap to check now.</string>
     <string name="settings_history_sync_none" translatable="false">Nothing sent yet: play a video while signed in</string>

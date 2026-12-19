@@ -170,8 +170,14 @@ class MainActivity : ComponentActivity() {
         LiveControls.takeOpen(intent)
     }
 
+    override fun onStop() {
+        Haptics.detach(window.decorView)
+        super.onStop()
+    }
+
     override fun onStart() {
         super.onStart()
+        Haptics.attach(window.decorView)
         AppUpdate.checkIfDue()
         // Coming back to the app: look for new videos at once, and set anything that failed to load going again.
         NewVideos.checkNow(applicationContext)

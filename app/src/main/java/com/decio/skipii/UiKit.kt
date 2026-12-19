@@ -382,7 +382,7 @@ fun Modifier.swipeToQueue(video: VideoItem, enabled: Boolean = true): Modifier {
                 onDragStart = { crossed = false },
                 onDragEnd = {
                     scope.launch {
-                        if (offset.value >= width / 3f) { add(video); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        if (offset.value >= width / 3f) { add(video); Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.UI) }
                         offset.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
                     }
                 },
@@ -391,7 +391,7 @@ fun Modifier.swipeToQueue(video: VideoItem, enabled: Boolean = true): Modifier {
                     change.consume()
                     scope.launch { offset.snapTo((offset.value + amount).coerceIn(0f, width * 0.5f)) }
                     val over = offset.value + amount >= width / 3f
-                    if (over && !crossed) { crossed = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                    if (over && !crossed) { crossed = true; Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI) }
                     if (!over) crossed = false
                 },
             )

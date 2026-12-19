@@ -299,7 +299,7 @@ private fun PlaylistChoiceRow(choice: PlaylistChoice, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val on = choice.contains == true
     Row(
-        Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = { Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT); onClick() }).padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Picking one plays Save's drop on its icon (and a haptic).
@@ -563,7 +563,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
                         val holding = dragKey == rowKey
                         val swipe = remember(rowKey) { Animatable(0f) }
                         var rowWidth by remember { mutableFloatStateOf(1f) }
-                        fun start() { dragKey = rowKey; dragOffset = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        fun start() { dragKey = rowKey; dragOffset = 0f; Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.UI) }
                         fun end() { dragKey = null; dragOffset = 0f }
                         /** Follows the finger; past half a row's height the video swaps places with its neighbour. */
                         fun dragBy(dy: Float) {

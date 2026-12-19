@@ -423,7 +423,16 @@ private fun Density.toolAt(at: Offset, n: Int): Int {
     return best
 }
 
-private fun haptic(view: View, kind: Int) { view.performHapticFeedback(kind) }
+private fun haptic(@Suppress("UNUSED_PARAMETER") view: View, kind: Int) {
+    Haptics.fire(
+        when (kind) {
+            HapticFeedbackConstants.LONG_PRESS -> Haptics.Kind.LONG_PRESS
+            HapticFeedbackConstants.CLOCK_TICK -> Haptics.Kind.TICK
+            else -> Haptics.Kind.TAP
+        },
+        Haptics.Category.PLAYER,
+    )
+}
 
 /**
  * Every finger on the bar, seen first (Initial pass) so a gesture the bar takes over cancels the

@@ -137,6 +137,7 @@ object Bells {
     fun set(context: Context, channel: BellChannel, value: Boolean, onMessage: (String) -> Unit) {
         val name = channel.name
         setLocal(channel, value)
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { InnerTube.setBell(channel.id, value) }
                 .onSuccess {
@@ -152,6 +153,7 @@ object Bells {
                     Log.w(TAG, "bells: couldn't turn ${if (value) "on" else "off"} ${channel.id}", it)
                     setLocal(channel, !value)
                     onMessage(str(R.string.app_bell_failed))
+                    Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT)
                 }
         }
     }

@@ -111,8 +111,8 @@ class FullscreenSliders(context: Context) {
 
     private fun tick(step: Int) {
         val end = level <= 0f || level >= 1f
-        if (end && !atEnd) buzz(true)
-        else if (!end && step != lastTick) buzz(false)
+        // Only the edge of the range says anything while dragging; the drag's start has its own tick (begin).
+        if (end && !atEnd) Haptics.fire(Haptics.Kind.WARNING, Haptics.Category.PLAYER)
         atEnd = end
         lastTick = step
     }
@@ -124,6 +124,7 @@ class FullscreenSliders(context: Context) {
             Kind.Volume -> audio!!.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume
         }
         active = kind
+        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER)
         shown = kind
         lastTick = if (kind == Kind.Volume) (level * maxVolume).roundToInt() else (level * 20).toInt()
         atEnd = level <= 0f || level >= 1f

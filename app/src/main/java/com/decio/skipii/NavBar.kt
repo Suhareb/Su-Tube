@@ -343,7 +343,7 @@ internal fun NavPill(
                                     first = tabAt(offset.x)
                                     slideTarget = first
                                     moved = false
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.UI)
                                 },
                                 onDrag = { change, _ ->
                                     change.consume()
@@ -351,14 +351,14 @@ internal fun NavPill(
                                     if (t != slideTarget) {
                                         slideTarget = t
                                         moved = true
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI)
                                     }
                                 },
                                 onDragEnd = {
                                     // Without a slide the tab's own tap handles it.
                                     val target = slideTarget
                                     if (moved && target != null) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.UI)
                                         onSelect(target)
                                     }
                                     slideTarget = null
@@ -405,7 +405,7 @@ internal fun NavPill(
                                 // so touches reach the player buttons above.
                                 .then(
                                     if (controlsActive || !tabsEnabled) Modifier else Modifier.clickable(interactionSource = interaction, indication = null) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.UI)
                                         onSelect(t)
                                     },
                                 )
@@ -546,7 +546,6 @@ private fun PlaySlot(
             .onPlaced { anchors.controls[1] = it }
             .then(
                 if (!enabled) Modifier else Modifier.clickable(interactionSource = interaction, indication = null) {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     player.togglePlay()
                 },
             )
@@ -586,7 +585,7 @@ private fun SeekButton(
             .onPlaced { anchors.controls[if (side < 0) 0 else 2] = it }
             .barEnter(progress, SeekEnterStart)
             .pressable(enabled = enabled) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                Haptics.fire(Haptics.Kind.TAP, Haptics.Category.UI)
                 burst.tap(side, player.seekBy(side * SeekStep.ms))
                 // The arrow kicks the way it seeks.
                 if (!reduced) scope.launch { spin.animateTo(0f, keyframes { durationMillis = 420; side * 50f at 150 }) }
@@ -612,7 +611,7 @@ private fun InnerSeekButton(side: Int, player: PlayerState, progress: () -> Floa
             .fillMaxHeight()
             .barEnter(progress, SeekEnterStart)
             .pressable(enabled = enabled) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                Haptics.fire(Haptics.Kind.TAP, Haptics.Category.UI)
                 player.seekBy(side * BarPrefs.innerSeconds * 1000L)
             },
         contentAlignment = Alignment.Center,

@@ -119,7 +119,7 @@ fun Modifier.pressable(
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
-            onLongClick = onLongClick?.let { long -> { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); long() } },
+            onLongClick = onLongClick?.let { long -> { Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.UI); long() } },
             onClick = onClick,
         )
 }

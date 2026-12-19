@@ -58,6 +58,8 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         ShortsBank.init(this)
         Downloads.init(this)
         Ambient.init(this)
+        Haptics.init(this)
+        WatchSync.context = this
         AppUpdate.init(this)
         // Objects that hold Compose state are first touched here, on the main thread and outside any composition.
         // Created for the first time inside one, a state can't be read from another snapshot afterwards (the

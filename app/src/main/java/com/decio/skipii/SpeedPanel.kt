@@ -221,7 +221,7 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
 
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             RememberCheck(PlaybackSpeed.remember, Modifier.weight(1f)) {
-                view.performHapticFeedback(if (PlaybackSpeed.remember) HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.CONFIRM)
+                Haptics.fire(if (PlaybackSpeed.remember) Haptics.Kind.TICK else Haptics.Kind.CONFIRM, Haptics.Category.PLAYER)
                 state.toggleRememberSpeed()
             }
             Spacer(Modifier.width(10.dp))
@@ -310,6 +310,7 @@ class SpeedHaptics(private val view: View) {
 
     /** The ruler has just reached [step] (0 = 0.5×). */
     fun step(step: Int) {
+        if (!Haptics.enabled || !Haptics.on(Haptics.Category.PLAYER)) return
         val kind = when {
             step == 0 || step == PlaybackSpeed.LAST_STEP -> Kind.End
             step == oneStep -> Kind.One
@@ -330,7 +331,9 @@ class SpeedHaptics(private val view: View) {
             Kind.One -> VibrationEffect.Composition.PRIMITIVE_CLICK to ONE_SCALE
             Kind.End -> VibrationEffect.Composition.PRIMITIVE_CLICK to END_SCALE
         }
-        val effect = VibrationEffect.startComposition().addPrimitive(primitive, scale).compose()
+        val effect = VibrationEffect.startComposition()
+            .addPrimitive(primitive, (scale * when (Haptics.strength) { Haptics.Strength.Light -> 0.7f; Haptics.Strength.Medium -> 1f; Haptics.Strength.Strong -> 1.3f }).coerceAtMost(1f))
+            .compose()
         val v = vibrator ?: return
         if (Build.VERSION.SDK_INT >= 33) v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
         else v.vibrate(effect)

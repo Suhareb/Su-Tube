@@ -108,6 +108,7 @@ class OrientationController(private val activity: ComponentActivity) {
 
     /** [vertical]: the video is taller than wide, so fullscreen stays portrait (as on a square screen). */
     fun enterFullscreen(vertical: Boolean) {
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.PLAYER)
         when {
             free -> paneFullscreen = true
             vertical || squareScreen -> portraitFullscreen = true
@@ -116,6 +117,7 @@ class OrientationController(private val activity: ComponentActivity) {
     }
 
     fun exitFullscreen() {
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.PLAYER)
         when {
             free -> paneFullscreen = false
             portraitFullscreen -> portraitFullscreen = false

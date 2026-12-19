@@ -232,6 +232,7 @@ fun VideoContent(
     )
     fun seekStep(side: Int) {
         val moved = state.seekBy(side * SeekStep.ms)
+        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER)
         burstSeconds += ((abs(moved) + 500) / 1000).toInt()
         burstTaps++
     }
@@ -302,7 +303,7 @@ fun VideoContent(
                             total < 1f - ZoomDecide -> false
                             else -> null
                         }
-                        if (toFill != null && toFill != state.zoomedToFill) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        if (toFill != null && toFill != state.zoomedToFill) Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER)
                         if (toFill != null) state.setZoomedToFill(toFill)
                         if (fill > 1.005f) zoomFling[0] = tracker.calculateVelocity().coerceIn(-ZoomFlingMax, ZoomFlingMax)
                     } finally {
@@ -333,7 +334,7 @@ fun VideoContent(
                     pendingTap?.cancel()
                     if (state.startFastHold()) {
                         controlsVisible = false
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.PLAYER)
                     }
                     try {
                         // Every move and the lift are the hold's: nothing slides, swipes or scrubs under it.
@@ -814,7 +815,7 @@ private fun OverlayTile(
         modifier
             .squishOn(filled)
             .size(size)
-            .pressable(enabled = enabled) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onClick() }
+            .pressable(enabled = enabled) { Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER); onClick() }
             .clip(CircleShape)
             .background(if (filled) c.primary else tile)
             .semantics { contentDescription = description },
@@ -841,7 +842,7 @@ private fun OverlayPill(
             .squishOn(filled)
             .height(height)
             .widthIn(min = height)
-            .pressable(enabled = enabled) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onClick() }
+            .pressable(enabled = enabled) { Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER); onClick() }
             .clip(CircleShape)
             .background(if (filled) c.primary else tile)
             .padding(horizontal = 11.dp)
@@ -864,7 +865,7 @@ private fun OverlaySeek(side: Int, enabled: Boolean, size: Dp, tile: Color = Mat
         Modifier
             .size(size)
             .pressable(enabled = enabled) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER)
                 onSeek()
                 if (!reduced) scope.launch { spin.animateTo(0f, keyframes { durationMillis = 420; side * 50f at 150 }) }
             }
@@ -889,7 +890,7 @@ private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled:
     Box(
         Modifier
             .size(size)
-            .pressable(enabled = enabled) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onClick() }
+            .pressable(enabled = enabled) { Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER); onClick() }
             .clip(CircleShape)
             .background(c.primary),
         contentAlignment = Alignment.Center,
@@ -978,7 +979,7 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
                 val f = (x / size.width).coerceIn(0f, 1f)
                 edge.fraction = f
                 val now = state.chapterAt((f * duration).toLong())
-                if (now != chapter) { chapter = now; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                if (now != chapter) { chapter = now; Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER) }
             }
             try {
                 while (true) {
@@ -991,7 +992,7 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
                         // Not ours: a swipe up / down on the video (minimize, fullscreen) carries on.
                         if (!onKnob && abs(moved.x) <= abs(moved.y)) break
                         chapter = state.chapterAt(state.positionMs)
-                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER)
                     }
                     change.consume()
                     if (!change.pressed) {
@@ -1139,7 +1140,7 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
             fullscreen = true,
             onCollapse = onExit,
             onToggleFullscreen = onExit,
-            onLock = { locked = true },
+            onLock = { Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.PLAYER); locked = true },
             modifier = Modifier
                 .fillMaxSize()
                 .fullscreenGestures(
@@ -1185,7 +1186,7 @@ private fun BoxScope.ScreenLockOverlay(onUnlock: () -> Unit) {
                             true
                         }
                         if (held) {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.PLAYER)
                             onUnlock()
                         }
                     }

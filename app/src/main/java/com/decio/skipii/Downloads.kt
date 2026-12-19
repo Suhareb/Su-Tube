@@ -232,6 +232,7 @@ object Downloads {
         if (has(video.id) || jobs.containsKey(video.id)) return
         progress[video.id] = -1f
         active[video.id] = video
+        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.DOWNLOADS)
         jobs[video.id] = scope.launch {
             try {
                 turn.withPermit { if (audioItag != null) fetchAudio(video, audioItag) else fetch(video, height) }
@@ -241,6 +242,7 @@ object Downloads {
                 Log.w("Skipii", "download ${video.id} failed", e)
                 lastError = e.message ?: e.javaClass.simpleName
                 toast("Download failed: $lastError")
+                Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.DOWNLOADS)
                 listOf("v", "a", "v.part", "a.part", "mp4", "mux").forEach { File(dir, "${video.id}.$it").delete() }
             } finally {
                 progress.remove(video.id); active.remove(video.id); jobs.remove(video.id)
@@ -248,10 +250,15 @@ object Downloads {
         }
     }
 
-    fun cancel(id: String) { jobs[id]?.cancel() }
+    fun cancel(id: String) {
+        val job = jobs[id] ?: return
+        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.DOWNLOADS)
+        job.cancel()
+    }
 
     fun delete(id: String) {
         val item = items.firstOrNull { it.id == id } ?: return
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.DOWNLOADS)
         items.remove(item)
         listOfNotNull(item.video, item.audio, item.thumb).forEach { remove(it) }
         save()
@@ -344,6 +351,7 @@ object Downloads {
         items.add(0, item)
         save()
         toast("Saved: ${item.title}")
+        Haptics.fire(Haptics.Kind.SUCCESS, Haptics.Category.DOWNLOADS)
     }
 
     private fun fileName(title: String, tag: String?, ext: String): String {

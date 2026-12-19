@@ -1033,12 +1033,14 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         val before = accountStates[id] ?: VideoAccountState(LikeStatus.None, subscribed = null, channelId = null)
         val next = if (before.like == LikeStatus.Like) LikeStatus.None else LikeStatus.Like
         accountStates[id] = before.copy(like = next)
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.SHORTS)
         scope.launch {
             runCatching { InnerTube.setLike(id, next) }
                 .onFailure {
                     if (it is CancellationException) throw it
                     accountStates[id]?.let { s -> accountStates[id] = s.copy(like = before.like) }
                     onMessage(str(R.string.shorts_like_failed))
+                    Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.SHORTS)
                 }
         }
     }
@@ -1065,6 +1067,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         // Every loaded short from that channel shows it.
         val touched = accountStates.filterValues { it.channelId == channelId }.keys + id
         touched.forEach { k -> accountStates[k]?.let { accountStates[k] = it.copy(subscribed = subscribe, channelId = channelId) } }
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.SHORTS)
         scope.launch {
             runCatching { InnerTube.setSubscribed(channelId, subscribe) }
                 .onSuccess { if (!subscribe) Bells.forget(channelId) }
@@ -1072,6 +1075,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
                     if (it is CancellationException) throw it
                     touched.forEach { k -> accountStates[k]?.let { s -> accountStates[k] = s.copy(subscribed = !subscribe) } }
                     onMessage(str(R.string.shorts_subscription_failed))
+                    Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.SHORTS)
                 }
         }
     }
@@ -1471,7 +1475,15 @@ internal fun shortsMargin(window: WindowLayout, width: Dp, height: Dp): Pair<Dp,
 @Composable
 private fun ShortsPager(shorts: ShortsState, overlayBottom: Dp, barProgress: () -> Float) {
     val pager = rememberPagerState(initialPage = shorts.index.coerceIn(0, (shorts.items.size - 1).coerceAtLeast(0))) { shorts.items.size }
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { shorts.select(it) } }
+    LaunchedEffect(pager) {
+        var settledOnce = false
+        snapshotFlow { pager.settledPage }.collect {
+            // One light tick per page the user settles on (the first emission is only the page it opened at).
+            if (settledOnce) Haptics.fire(Haptics.Kind.TICK, Haptics.Category.SHORTS)
+            settledOnce = true
+            shorts.select(it)
+        }
+    }
     LaunchedEffect(shorts.pageRequest) {
         val page = shorts.pageRequest ?: return@LaunchedEffect
         shorts.pageRequest = null
@@ -1627,7 +1639,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                                     if (abs(moved.y) > slop && abs(moved.y) >= abs(moved.x)) return@awaitEachGesture
                                     if (abs(moved.x) <= slop) continue
                                     dragging = true
-                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    Haptics.fire(Haptics.Kind.TAP, Haptics.Category.SHORTS)
                                 }
                                 change.consume()
                                 shorts.scrubTo(at(change.position.x))

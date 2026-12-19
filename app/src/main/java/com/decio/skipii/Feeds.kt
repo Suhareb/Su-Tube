@@ -167,7 +167,7 @@ private fun SwipeAway(video: VideoItem, modifier: Modifier, content: @Composable
                             ch.consume()
                             val next = (offset.value + move.x).coerceAtMost(0f)
                             val past = next < -width * 0.4f
-                            if (past != armed) { armed = past; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
+                            if (past != armed) { armed = past; Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI) }
                             scope.launch { offset.snapTo(next) }
                         }
                         if (taking) scope.launch {

@@ -427,7 +427,7 @@ class PlayerState(private val scope: CoroutineScope) {
 
     /** The bar's Next: the queue's first video (the bar only offers it while the queue has one). */
     fun playNextUp() {
-        if (queue.isNotEmpty()) playFromQueue(0)
+        if (queue.isNotEmpty()) { Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER); playFromQueue(0) }
     }
 
     /** The chapter playing at [ms], or null when the video has none. */
@@ -544,9 +544,10 @@ class PlayerState(private val scope: CoroutineScope) {
         val before = accountState ?: return
         val next = if (before.like == target) LikeStatus.None else target
         accountState = before.copy(like = next)
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { InnerTube.setLike(id, next) }
-                .onFailure { accountState = before; actionMessage = str(R.string.player_like_failed) }
+                .onFailure { accountState = before; actionMessage = str(R.string.player_like_failed); Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT) }
         }
     }
 
@@ -557,10 +558,11 @@ class PlayerState(private val scope: CoroutineScope) {
             ?: return
         val subscribe = before.subscribed != true
         accountState = before.copy(subscribed = subscribe, channelId = channelId)
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { InnerTube.setSubscribed(channelId, subscribe) }
                 .onSuccess { if (!subscribe) Bells.forget(channelId) }
-                .onFailure { accountState = before; actionMessage = str(R.string.player_subscribe_failed) }
+                .onFailure { accountState = before; actionMessage = str(R.string.player_subscribe_failed); Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT) }
         }
     }
 
@@ -568,8 +570,8 @@ class PlayerState(private val scope: CoroutineScope) {
     fun saveToWatchLater(video: VideoItem) {
         scope.launch {
             runCatching { InnerTube.setInWatchLater(video.id, true) }
-                .onSuccess { if (current?.id == video.id) inWatchLater = true; actionMessage = str(R.string.player_saved_watch_later) }
-                .onFailure { actionMessage = str(R.string.player_watch_later_failed); Log.w(TAG, "watch later ${video.id}", it) }
+                .onSuccess { if (current?.id == video.id) inWatchLater = true; actionMessage = str(R.string.player_saved_watch_later); Haptics.fire(Haptics.Kind.SUCCESS, Haptics.Category.CONTENT) }
+                .onFailure { actionMessage = str(R.string.player_watch_later_failed); Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT); Log.w(TAG, "watch later ${video.id}", it) }
         }
     }
 
@@ -580,10 +582,12 @@ class PlayerState(private val scope: CoroutineScope) {
         val before = inWatchLater
         watchLaterBusy = true
         inWatchLater = add
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { InnerTube.setInWatchLater(video.id, add) }
                 .onSuccess { actionMessage = str(if (add) R.string.player_saved_watch_later else R.string.player_removed_watch_later) }
                 .onFailure {
+                    Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT)
                     if (current?.id == video.id) inWatchLater = before
                     actionMessage = str(R.string.player_watch_later_failed)
                     Log.w(TAG, "watch later ${video.id}", it)
@@ -753,6 +757,7 @@ class PlayerState(private val scope: CoroutineScope) {
 
     fun togglePlay() {
         val player = controller ?: return
+        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER)
         if (player.isPlaying) player.pause() else {
             if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
@@ -851,6 +856,7 @@ class PlayerState(private val scope: CoroutineScope) {
 
     /** Audio only for the whole app: the video track goes off (or back on) right away. */
     fun setAudioOnly(on: Boolean) {
+        Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER)
         AudioOnly.set(on)
         if (on) videoStale = true
         applyVideoTrack()

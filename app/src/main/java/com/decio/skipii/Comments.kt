@@ -163,9 +163,10 @@ class CommentsState(private val scope: CoroutineScope) {
         val id = videoId ?: return
         val now = liked[comment.id] != true
         liked[comment.id] = now
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { CommentPosting.setLiked(id, comment.id, now) }
-                .onFailure { liked[comment.id] = !now; onError(it.message ?: str(R.string.comments_error_like)) }
+                .onFailure { liked[comment.id] = !now; Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT); onError(it.message ?: str(R.string.comments_error_like)) }
         }
     }
     val repliesLoading = mutableStateMapOf<String, Boolean>()
@@ -360,6 +361,7 @@ class CommentsState(private val scope: CoroutineScope) {
     /** One tap on a comment: opens its replies, or folds them all away again. */
     fun toggleThread(comment: Comment) {
         if (comment.replyCount <= 0 || comment.repliesToken == null) return
+        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.CONTENT)
         if (replies.containsKey(comment.id)) hideReplies(comment) else loadReplies(comment)
     }
 
@@ -458,7 +460,8 @@ class CommentsState(private val scope: CoroutineScope) {
                 }
                 draft = ""
                 replyingTo = null
-            }.onFailure { postError = it.message ?: str(R.string.comments_error_post) }
+                Haptics.fire(Haptics.Kind.SUCCESS, Haptics.Category.CONTENT)
+            }.onFailure { postError = it.message ?: str(R.string.comments_error_post); Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT) }
             posting = false
         }
     }
@@ -910,7 +913,7 @@ private fun CommentRow(
                     // Hold a comment: its text goes to the clipboard (Settings can turn this off).
                     if (CommentPrefs.copyOnLongPress) {
                         clipboard.setText(AnnotatedString(comment.text))
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.CONTENT)
                         // Android 13+ shows its own "copied" note.
                         if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, copiedText, android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -921,7 +924,7 @@ private fun CommentRow(
                     if (taps.count >= 3) {
                         taps.count = 0
                         if (canAct) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.CONTENT)
                             state.startReply(comment)
                         }
                     } else {
@@ -934,7 +937,7 @@ private fun CommentRow(
                                 state.toggleThread(comment)
                             }
                             if (seen == 2 && canAct && state.liked[comment.id] != true) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.CONTENT)
                                 state.toggleLike(comment) { state.postError = it }
                             }
                         }
@@ -1107,7 +1110,7 @@ private fun LazyListScope.commentThreads(state: CommentsState, keyPrefix: String
                 MoreRepliesRow(
                     state.repliesLoading[comment.id] == true,
                     label = plural(R.plurals.comments_replies, comment.replyCount.toLong(), comment.replyCount.toString()),
-                ) { state.loadReplies(comment) }
+                ) { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.CONTENT); state.loadReplies(comment) }
             }
         }
         if (preview != null) {
@@ -1118,7 +1121,7 @@ private fun LazyListScope.commentThreads(state: CommentsState, keyPrefix: String
                     MoreRepliesRow(
                         state.repliesLoading[comment.id] == true,
                         label = stringResource(R.string.comments_n_more_replies, others),
-                    ) { state.loadReplies(comment) }
+                    ) { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.CONTENT); state.loadReplies(comment) }
                 }
             }
         }

@@ -94,6 +94,10 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
@@ -191,6 +195,7 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     Appearance(R.string.ui_appearance, Icons.Rounded.Palette),
     Customize(R.string.settings_customize, Icons.Rounded.AutoAwesome),
     Language(R.string.language_title, Icons.Rounded.Translate),
+    Touch(R.string.settings_haptics, Icons.Rounded.Vibration),
     Notifications(R.string.settings_notifications, Icons.Rounded.Notifications),
     About(R.string.settings_about, Icons.Rounded.Info),
     Account(R.string.settings_account, Icons.Rounded.Person),
@@ -300,6 +305,7 @@ fun SettingsScreen(
                     SettingsPage.Appearance -> AppearancePage()
                     SettingsPage.Customize -> CustomizePage(scroll)
                     SettingsPage.Language -> LanguagePage()
+                    SettingsPage.Touch -> HapticsPage()
                     SettingsPage.Notifications -> NotificationsPage(player)
                     SettingsPage.About -> AboutPage(player)
                     SettingsPage.Account -> AccountPage(onSignIn, onSignedOut)
@@ -592,7 +598,7 @@ private fun FrontPage(player: PlayerState, entered: Boolean, selected: SettingsP
     }
     Column(Modifier.riseIn(entered, 5)) {
         GroupLabel(stringResource(R.string.settings_group_look))
-        CategoryTiles(listOf(SettingsPage.Appearance, SettingsPage.Customize, SettingsPage.Language), selected, onOpen)
+        CategoryTiles(listOf(SettingsPage.Appearance, SettingsPage.Customize, SettingsPage.Language, SettingsPage.Touch), selected, onOpen)
     }
     Column(Modifier.padding(top = 24.dp).riseIn(entered, 6)) {
         CategoryTiles(listOf(SettingsPage.Notifications, SettingsPage.About), selected, onOpen)
@@ -969,6 +975,13 @@ private fun summaryOf(page: SettingsPage): String = when (page) {
         if (Look.cfg.imageOn && Look.hasImage) "Picture" else null,
     ).joinDots().ifBlank { "Colours, gradients, effects, pictures" }
     SettingsPage.Language -> AppLanguage.choices.firstOrNull { it.tag == AppLanguage.pickedChoice }?.name ?: phoneLanguageLabel()
+    SettingsPage.Touch -> if (!Haptics.enabled) stringResource(R.string.settings_off) else stringResource(
+        when (Haptics.strength) {
+            Haptics.Strength.Light -> R.string.haptics_light
+            Haptics.Strength.Medium -> R.string.haptics_medium
+            Haptics.Strength.Strong -> R.string.haptics_strong
+        },
+    )
     SettingsPage.Notifications -> Bells.on.size.let { n ->
         if (n == 0) stringResource(R.string.settings_bells_none) else pluralStringResource(R.plurals.settings_bells_count, n, n.toString())
     }
@@ -1075,6 +1088,11 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(SettingsPage.Customize, "look_roles", "Your own colours", listOf("hex", "primary", "secondary", "tertiary", "accent", "surface")))
     add(Entry(SettingsPage.Customize, "look_performance", "Reduced effects", listOf("performance", "battery", "lite")))
     add(Entry(SettingsPage.Language, "lang", str(R.string.language_title), AppLanguage.choices.map { it.name } + str(R.string.language_phone)))
+    val ha = SettingsPage.Touch
+    add(Entry(ha, "haptics", str(R.string.settings_haptics), listOf(str(R.string.haptics_line), "vibration", "vibrate", "touch feedback")))
+    add(Entry(ha, "haptics_strength", str(R.string.haptics_strength_title), listOf("light", "medium", "strong", "vibration")))
+    add(Entry(ha, "haptics_test", str(R.string.haptics_test_title), listOf(str(R.string.haptics_test_line), "vibration")))
+    Haptics.Category.entries.forEach { add(Entry(ha, "haptics_${it.name}", str(hapticsTitle(it)), listOf(str(hapticsLine(it)), "vibration"))) }
     val nt = SettingsPage.Notifications
     add(Entry(nt, "alerts", str(R.string.settings_alerts_title), listOf(str(R.string.settings_alerts_line), "likes", "followers", "mentions", "replies", "push")))
     add(Entry(nt, "system", str(R.string.settings_system_notifications), listOf(str(R.string.settings_system_notifications_line))))
@@ -1217,12 +1235,14 @@ internal fun SwitchSetting(
 ) {
     val c = MaterialTheme.colorScheme
     val rtl = rememberRtlLanguage()
+    // Every settings switch ticks once, from the tap itself.
+    val change: (Boolean) -> Unit = { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI); onChange(it) }
     val toggle = @Composable {
         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = c.primary))
+            Switch(checked = checked, onCheckedChange = change, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = c.primary))
         }
     }
-    SettingBox(key, shape, Modifier.pressable(enabled = enabled, pressedScale = 0.98f) { onChange(!checked) }) {
+    SettingBox(key, shape, Modifier.pressable(enabled = enabled, pressedScale = 0.98f) { change(!checked) }) {
         // Not available here (the line says why): dimmed, as SponsorBlock's segments are while it's off.
         Row(Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.4f }, verticalAlignment = Alignment.CenterVertically) {
             if (rtl) {
@@ -1665,6 +1685,65 @@ private fun SponsorBlockPage() {
         }
     }
     Note(stringResource(R.string.ui_sponsorblock_credit))
+}
+
+private fun hapticsTitle(c: Haptics.Category) = when (c) {
+    Haptics.Category.PLAYER -> R.string.haptics_cat_player
+    Haptics.Category.UI -> R.string.haptics_cat_ui
+    Haptics.Category.SHORTS -> R.string.haptics_cat_shorts
+    Haptics.Category.DOWNLOADS -> R.string.haptics_cat_downloads
+    Haptics.Category.CONTENT -> R.string.haptics_cat_content
+}
+
+private fun hapticsLine(c: Haptics.Category) = when (c) {
+    Haptics.Category.PLAYER -> R.string.haptics_cat_player_line
+    Haptics.Category.UI -> R.string.haptics_cat_ui_line
+    Haptics.Category.SHORTS -> R.string.haptics_cat_shorts_line
+    Haptics.Category.DOWNLOADS -> R.string.haptics_cat_downloads_line
+    Haptics.Category.CONTENT -> R.string.haptics_cat_content_line
+}
+
+private fun hapticsIcon(c: Haptics.Category) = when (c) {
+    Haptics.Category.PLAYER -> Icons.Rounded.PlayCircle
+    Haptics.Category.UI -> Icons.Rounded.TouchApp
+    Haptics.Category.SHORTS -> Icons.Rounded.SlowMotionVideo
+    Haptics.Category.DOWNLOADS -> Icons.Rounded.Download
+    Haptics.Category.CONTENT -> Icons.Rounded.ChatBubble
+}
+
+@Composable
+private fun HapticsPage() {
+    Spacer(Modifier.height(14.dp))
+    Joined(3) { i, shape ->
+        when (i) {
+            0 -> SwitchSetting(
+                "haptics", shape, stringResource(R.string.settings_haptics), stringResource(R.string.haptics_line),
+                Haptics.enabled, icon = Icons.Rounded.Vibration,
+            ) { Haptics.chooseEnabled(it) }
+            1 -> ChipsSetting(
+                "haptics_strength", shape, stringResource(R.string.haptics_strength_title), stringResource(R.string.haptics_strength_line),
+                listOf(
+                    Haptics.Strength.Light to stringResource(R.string.haptics_light),
+                    Haptics.Strength.Medium to stringResource(R.string.haptics_medium),
+                    Haptics.Strength.Strong to stringResource(R.string.haptics_strong),
+                ),
+                Haptics.strength, icon = Icons.Rounded.Vibration,
+            ) { Haptics.chooseStrength(it); if (Haptics.enabled) Haptics.test(Haptics.Kind.CONFIRM) }
+            else -> LinkSetting(
+                "haptics_test", shape, Icons.Rounded.TouchApp, stringResource(R.string.haptics_test_title), stringResource(R.string.haptics_test_line),
+            ) { if (Haptics.enabled) Haptics.test(Haptics.Kind.SUCCESS) }
+        }
+    }
+    GroupLabel(stringResource(R.string.haptics_where))
+    val cats = Haptics.Category.entries
+    Joined(cats.size) { i, shape ->
+        val c = cats[i]
+        SwitchSetting(
+            "haptics_${c.name}", shape, stringResource(hapticsTitle(c)), stringResource(hapticsLine(c)),
+            Haptics.on(c), icon = hapticsIcon(c), enabled = Haptics.enabled,
+        ) { Haptics.choose(c, it) }
+    }
+    Note(stringResource(R.string.haptics_note))
 }
 
 @Composable
