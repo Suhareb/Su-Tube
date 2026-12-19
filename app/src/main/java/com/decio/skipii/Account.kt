@@ -101,6 +101,9 @@ data class SubscribedChannel(val ref: ChannelRef, val bell: Boolean?)
 
 class NotSignedInException : IOException("Not signed in")
 
+/** A failure whose message is already written for the person, in their language: shown as it is. */
+class UserMessageException(message: String) : IOException(message)
+
 /**
  * YouTube answered a signed-in request with an error status. [message] stays English (it's logged, and
  * Feeds shows messages that start with "YouTube"); [getLocalizedMessage] is the same in the app's language.
@@ -399,6 +402,8 @@ object InnerTube {
 
     internal fun post(endpoint: String, body: JSONObject, anonymous: Boolean = false): JSONObject {
         val auth = if (anonymous) null else Account.authorization() ?: throw NotSignedInException()
+        val cacheKey = ResponseCache.keyFor(endpoint, body, anonymous)
+        cacheKey?.let { key -> ResponseCache.get(key)?.let { return JSONObject(it) } }
         body.put(
             "context",
             JSONObject().put(
@@ -428,7 +433,9 @@ object InnerTube {
             if (auth != null) Account.absorbSetCookies(r.headers("Set-Cookie"))
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw YouTubeRefusedException(r.code)
-            return JSONObject(text)
+            val answer = JSONObject(text)
+            if (cacheKey != null) ResponseCache.put(cacheKey, text) else ResponseCache.afterRequest(endpoint)
+            return answer
         }
     }
 
@@ -746,7 +753,7 @@ object InnerTube {
             val page = parseShorts(postAny("reel/reel_watch_sequence", JSONObject().put("sequenceParams", reelSequenceParams(mine.last()))))
             return@withContext page.copy(videos = mine.map { shortItem(it, null) } + page.videos.filter { it.id !in mine })
         }
-        val seed = shortsSeed() ?: throw IOException("YouTube didn't offer any Shorts right now.")
+        val seed = shortsSeed() ?: throw UserMessageException(str(R.string.err_no_shorts))
         val page = parseShorts(postAny("reel/reel_watch_sequence", JSONObject().put("sequenceParams", reelSequenceParams(seed))))
         page.copy(videos = listOf(shortItem(seed, null)) + page.videos.filter { it.id != seed })
     }
@@ -893,7 +900,7 @@ object InnerTube {
             "playlist/create",
             JSONObject().put("title", title).put("privacyStatus", privacy).put("videoIds", JSONArray().put(videoId)),
         )
-        answer.optString("playlistId").ifBlank { throw IOException("YouTube didn't create the playlist") }
+        answer.optString("playlistId").ifBlank { throw UserMessageException(str(R.string.err_playlist_not_created)) }
     }
 
     /** One video being watched: the tracking URL for its watch-time pings ([web]: the web client's flavour of them). */
@@ -1028,7 +1035,14 @@ object InnerTube {
                 sessionFrom(videoId, response, web = true)?.let { WatchSync.report("Sent to YouTube", ok = true); return it }
                 failures += "web " + whyNoTracking(response)
             }
-            .onFailure { failures += "web " + (it.message ?: it.javaClass.simpleName) }
+            .onFailure {
+                // No connection (or no account): the other clients would only time out one after another.
+                if (it is NotSignedInException || it is java.net.UnknownHostException || it is java.net.SocketTimeoutException || it is java.net.ConnectException) {
+                    WatchSync.report("Couldn't reach YouTube: ${it.message ?: it.javaClass.simpleName}", ok = false)
+                    return null
+                }
+                failures += "web " + (it.message ?: it.javaClass.simpleName)
+            }
         // The watch page, as a signed-in browser reads it.
         runCatching { playerFromPage(videoId) }
             .onSuccess { response ->
@@ -1606,9 +1620,21 @@ object WatchSync {
     var ok by mutableStateOf(true)
         private set
 
+    internal var context: android.content.Context? = null
+    private var lastNotice = 0L
+
     fun report(text: String, ok: Boolean) {
         val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
         this.ok = ok
         status = "$text, $time"
+        // A failure also says so on screen, at most every half hour (the detail stays in Settings > About).
+        val app = context ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ok && (lastNotice == 0L || now - lastNotice > 30 * 60_000L)) {
+            lastNotice = now
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(app, str(R.string.err_history_sync), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
 }

@@ -359,6 +359,7 @@ class FeedState(
      * a continuation of the plain one, so its first page is the loader's page for its token.
      */
     private fun load(fresh: Boolean) {
+        if (fresh) ResponseCache.clear()
         loaded = true
         loading = true
         refreshing = videos.isNotEmpty()
@@ -448,6 +449,7 @@ class FeedState(
     private fun friendly(t: Throwable) = when (t) {
         is NotSignedInException -> str(R.string.ui_signed_out_error)
         is YouTubeRefusedException -> t.localizedMessage
+        is UserMessageException -> t.message
         else -> t.message?.takeIf { it.startsWith("YouTube") } ?: YouTube.friendlyError(t)
     }
 }

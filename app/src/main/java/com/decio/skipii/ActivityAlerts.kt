@@ -76,7 +76,11 @@ object ActivityAlerts {
         Kind.Reply -> replies
     }
 
-    /** What a notification is about, from its words (YouTube's English); null for anything else, such as a new upload. */
+    /**
+     * What a notification is about, from its words. hl=en in every InnerTube request is load-bearing here: in another
+     * language none of these words would match and no alert would fire.
+     * Null for anything else, such as a new upload.
+     */
     internal fun classify(text: String): Kind? {
         val t = text.lowercase()
         return when {
