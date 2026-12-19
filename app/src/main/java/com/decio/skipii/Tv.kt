@@ -338,8 +338,11 @@ private fun BoxScope.TvControls(
     ) {
         val shownMs = scrubMs ?: state.positionMs
         Row(Modifier.padding(horizontal = TvSide), verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDuration(shownMs), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(" / " + formatDuration(state.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (state.live) LiveTime(state)
+            else {
+                Text(formatDuration(shownMs), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(" / " + formatDuration(state.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
             state.chapterAt(shownMs)?.let {
                 Text(" · $it", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
@@ -347,7 +350,7 @@ private fun BoxScope.TvControls(
             if (scrubMs != null) {
                 val jump = scrubMs - state.positionMs
                 Text((if (jump >= 0) "+" else "−") + formatDuration(abs(jump)), color = c.primary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-            } else {
+            } else if (!state.live) {
                 Text("−" + formatDuration((state.durationMs - state.positionMs).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -599,7 +602,7 @@ private fun TvMoreCard(video: VideoItem, enabled: Boolean, onClick: () -> Unit) 
     Column(Modifier.width(212.dp).pressable(enabled = enabled, focusedScale = 1.07f, focusCorner = 16.dp, onClick = onClick)) {
         Box {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 16)
-            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(7.dp), small = true, live = video.live)
+            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(7.dp), small = true, live = video.live, upcoming = video.upcomingAtMs != null)
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart), serverPercent = video.watchedPercent)
         }
         Spacer(Modifier.height(8.dp))

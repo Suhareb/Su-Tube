@@ -600,7 +600,7 @@ fun VideoContent(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             val shownMs = scrubPreview ?: state.positionMs
-                            if (state.live) LivePill(behind = state.liveBehind, onClick = { state.goLive() })
+                            if (state.live) LiveTime(state)
                             else {
                                 Text(formatDuration(shownMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text(
@@ -761,7 +761,7 @@ fun AudioOnlyStage(
                 var scrubPreview by remember { mutableStateOf<Long?>(null) }
                 Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.live) {
-                        LivePill(behind = state.liveBehind, onClick = { state.goLive() })
+                        LiveTime(state, color = c.onSurface)
                         Spacer(Modifier.weight(1f))
                     } else {
                         Text(formatDuration(scrubPreview ?: state.positionMs), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1966,7 +1966,7 @@ private fun UpNextCard(state: PlayerState, modifier: Modifier = Modifier) {
     val id = state.current?.id ?: return
     var cancelled by remember(id) { mutableStateOf(false) }
     val remaining = state.durationMs - state.positionMs
-    if (cancelled || state.durationMs <= 0L || !state.isPlaying || remaining !in 1..UpNextMs) return
+    if (cancelled || state.live || state.durationMs <= 0L || !state.isPlaying || remaining !in 1..UpNextMs) return
     val c = MaterialTheme.colorScheme
     val seconds = ((remaining + 999) / 1000).toInt()
     Row(

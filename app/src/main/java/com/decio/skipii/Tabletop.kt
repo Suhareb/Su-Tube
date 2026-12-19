@@ -119,7 +119,8 @@ private fun TimeRow(player: PlayerState, scrubMs: Long?) {
     val duration = player.durationMs
     val chapter = player.chapterAt(position)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
+        if (player.live) LiveTime(player, color = DeckInk)
+        else Text(
             formatDuration(position) + " / " + formatDuration(duration),
             color = if (scrubMs != null) MaterialTheme.colorScheme.primary else DeckInk,
             fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
@@ -129,7 +130,7 @@ private fun TimeRow(player: PlayerState, scrubMs: Long?) {
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
         )
-        if (duration > 0) Text("−" + formatDuration((duration - position).coerceAtLeast(0L)), color = DeckInkDim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (duration > 0 && !player.live) Text("−" + formatDuration((duration - position).coerceAtLeast(0L)), color = DeckInkDim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 

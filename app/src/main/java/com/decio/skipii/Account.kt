@@ -1120,8 +1120,8 @@ object InnerTube {
                 // streams neither (no live playback, as in search), and full movies/TV aren't
                 // wanted (Derek), so none of them is ever shown.
                 "videoRenderer", "gridVideoRenderer", "compactVideoRenderer", "playlistVideoRenderer" ->
-                    if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
-                "lockupViewModel" -> if (obj.optString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" && !isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) {
+                    if (!isMembersOnly(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
+                "lockupViewModel" -> if (obj.optString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" && !isMembersOnly(obj) && !isMovie(obj)) {
                     parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
                 }
                 // Only the feed's own "load more" item (old and new names); chip filters
@@ -1247,9 +1247,9 @@ object InnerTube {
         (o.optJSONObject("content") ?: o).walk { key, obj ->
             when (key) {
                 "videoRenderer", "gridVideoRenderer" ->
-                    if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
+                    if (!isMembersOnly(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
                 "lockupViewModel" -> when (obj.optString("contentType")) {
-                    "LOCKUP_CONTENT_TYPE_VIDEO" -> if (!isMembersOnly(obj) && !isUpcoming(obj) && !isMovie(obj)) parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
+                    "LOCKUP_CONTENT_TYPE_VIDEO" -> if (!isMembersOnly(obj) && !isMovie(obj)) parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
                     else -> playlistOf(key, obj)?.let { playlists.putIfAbsent(it.id, it) }
                 }
                 "shortsLockupViewModel", "reelItemRenderer" -> parseShortLockup(obj)?.let { shorts.putIfAbsent(it.id, it) }
@@ -1330,6 +1330,10 @@ object InnerTube {
         return o.optJSONObject("contentImage")?.collectStrings("text")?.any { it.equals("UPCOMING", ignoreCase = true) } == true
     }
 
+    /** When an upcoming stream starts (epoch milliseconds), where the card says; null when it doesn't. */
+    private fun upcomingStartMs(o: JSONObject): Long? =
+        o.optJSONObject("upcomingEventData")?.optString("startTime")?.toLongOrNull()?.times(1000L)
+
     /** A stream that is on right now: shown on the cards, with a LIVE badge, and played from its HLS link. */
     internal fun isLiveNow(o: JSONObject): Boolean = isLive(o) && !isUpcoming(o)
 
@@ -1398,6 +1402,7 @@ object InnerTube {
             feedback = feedbackOf(o),
             watchedPercent = watchedPercentOf(o),
             live = isLiveNow(o),
+            upcomingAtMs = if (isUpcoming(o)) upcomingStartMs(o) ?: 0L else null,
         )
     }
 
@@ -1442,6 +1447,7 @@ object InnerTube {
             feedback = feedbackOf(o),
             watchedPercent = watchedPercentOf(o),
             live = isLiveNow(o),
+            upcomingAtMs = if (isUpcoming(o)) upcomingStartMs(o) ?: 0L else null,
         )
     }
 

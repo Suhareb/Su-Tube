@@ -265,8 +265,8 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22) {
 }
 
 @Composable
-fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = false, live: Boolean = false) {
-    if (seconds <= 0 && !live) return
+fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = false, live: Boolean = false, upcoming: Boolean = false) {
+    if (seconds <= 0 && !live && !upcoming) return
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -274,9 +274,20 @@ fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = 
             .padding(horizontal = if (small) 7.dp else 9.dp, vertical = if (small) 2.dp else 4.dp),
     ) {
         Text(
-            if (live) "LIVE" else formatDuration(seconds * 1000), color = Color.White,
+            if (live) "LIVE" else if (upcoming) "UPCOMING" else formatDuration(seconds * 1000), color = Color.White,
             fontSize = if (small) 11.sp else 12.sp, fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+/** A live stream's clock: the LIVE pill and, when playing behind the edge, how far behind (−0:42). A tap on the pill goes to the edge. */
+@Composable
+fun LiveTime(state: PlayerState, modifier: Modifier = Modifier, color: Color = Color.White) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        LivePill(behind = state.liveBehind, onClick = { state.goLive() })
+        if (state.liveBehind) {
+            Text("  −" + formatDuration(state.liveOffsetMs), color = color.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
@@ -416,7 +427,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
     ) {
         Box(Modifier.lookMask()) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 23)
-            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp), live = video.live)
+            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp), live = video.live, upcoming = video.upcomingAtMs != null)
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart), serverPercent = video.watchedPercent)
             QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(10.dp))
         }
@@ -492,7 +503,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, queueSwipe: Boolean = true, 
     ) {
         Box(Modifier.width(140.dp)) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f).lookMask(), radius = 16)
-            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true, live = video.live)
+            DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true, live = video.live, upcoming = video.upcomingAtMs != null)
             if (queueSwipe) QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(6.dp), small = true)
         }
         Spacer(Modifier.width(12.dp))

@@ -58,6 +58,8 @@ class PlayerState(private val scope: CoroutineScope) {
     var live by mutableStateOf(false)
     /** Playing well behind the live edge (more than 10 seconds). */
     var liveBehind by mutableStateOf(false)
+    /** How far behind the live edge playback is, in milliseconds (0 at the edge). */
+    var liveOffsetMs by mutableLongStateOf(0L)
         private set
     var isBuffering by mutableStateOf(false)
         private set
@@ -242,7 +244,11 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
+    /** A stream that hasn't started, tapped: nothing to play, so [UpcomingDialog] says when it starts. */
+    var upcoming by mutableStateOf<VideoItem?>(null)
+
     fun open(item: VideoItem, expand: Boolean = true) {
+        if (item.upcomingAtMs != null) { upcoming = item; return }
         // A playlist that was still waiting to start (Play all, Catch up) ends with whatever is opened instead.
         pendingQueue = emptyList()
         if (expand) expanded = true
@@ -968,7 +974,8 @@ class PlayerState(private val scope: CoroutineScope) {
         val player = controller ?: return
         isPlaying = player.isPlaying
         live = player.isCurrentMediaItemLive || current?.live == true
-        liveBehind = live && player.currentLiveOffset.let { it != androidx.media3.common.C.TIME_UNSET && it > 10_000L }
+        liveOffsetMs = if (live) player.currentLiveOffset.takeIf { it != androidx.media3.common.C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L else 0L
+        liveBehind = live && liveOffsetMs > 10_000L
         // While the service refetches refused links the player sits idle; show the spinner.
         isBuffering = player.playbackState == Player.STATE_BUFFERING || StreamRecovery.recovering == current?.id
         positionMs = player.currentPosition.coerceAtLeast(0L)

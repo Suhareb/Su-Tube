@@ -204,6 +204,8 @@ class ResumeSaver(private val player: Player) : Player.Listener {
     fun saveNow() {
         val id = player.currentMediaItem?.mediaId ?: return
         lastId = id
+        // A live stream has no place to come back to.
+        if (player.isCurrentMediaItemLive) return
         ResumeStore.save(id, player.currentPosition, player.duration)
     }
 

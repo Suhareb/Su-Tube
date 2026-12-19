@@ -64,6 +64,8 @@ data class VideoItem(
     val watchedPercent: Int? = null,
     /** A live stream that's on now (it has no length; the cards say LIVE). */
     val live: Boolean = false,
+    /** A stream or premiere that hasn't started: when it starts (epoch milliseconds, 0 when YouTube doesn't say). Null for anything else. */
+    val upcomingAtMs: Long? = null,
 )
 
 /** Tokens YouTube puts on a signed-in card for its feedback items; sent back as they are ([InnerTube.sendFeedback]). */
@@ -276,6 +278,9 @@ object YouTube {
         // Videos and streams that are live now; anything else (upcoming, audio-only live) is left out.
         if (streamType != StreamType.VIDEO_STREAM && streamType != StreamType.LIVE_STREAM) return null
         val id = runCatching { service.streamLHFactory.getId(url) }.getOrNull() ?: return null
+        // A stream that hasn't begun comes with its start in the future.
+        val whenMs = uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli()
+        val soon = streamType == StreamType.LIVE_STREAM && whenMs != null && whenMs > System.currentTimeMillis() + 60_000L
         return VideoItem(
             id = id,
             title = name,
@@ -287,7 +292,8 @@ object YouTube {
             views = viewCount,
             uploaded = uploadedText(textualUploadDate, uploadDate),
             publishedMs = uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
-            live = streamType == StreamType.LIVE_STREAM,
+            live = streamType == StreamType.LIVE_STREAM && !soon,
+            upcomingAtMs = if (soon) whenMs else null,
         )
     }
 

@@ -19,6 +19,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Worker
+import androidx.work.workDataOf
 import androidx.work.ExistingWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -95,6 +97,33 @@ object NewVideos {
         if (android.os.SystemClock.elapsedRealtime() - lastRun < minGapMs) return
         val request = OneTimeWorkRequestBuilder<NewVideoWorker>().setConstraints(net).build()
         WorkManager.getInstance(context).enqueueUniqueWork("new-videos-now", ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** A reminder for a stream that hasn't started: a notification when [VideoItem.upcomingAtMs] comes (only as exact as Android's background work, a few minutes at worst). */
+    fun remind(context: Context, item: VideoItem) {
+        val start = item.upcomingAtMs?.takeIf { it > 0L } ?: return
+        val delay = (start - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<UpcomingReminderWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf("id" to item.id, "title" to item.title, "channel" to item.channel))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("remind-${item.id}", ExistingWorkPolicy.REPLACE, request)
+    }
+
+    internal fun postReminder(context: Context, id: String, title: String, channel: String) {
+        if (!canNotify(context)) return
+        val open = Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_CHANNEL, channel)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_skipii)
+            .setContentTitle(channel.ifBlank { title })
+            .setContentText(str(R.string.up_notification, title))
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(context, id.hashCode() + 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(id.hashCode() + 1, notification) }
     }
 
     /** Notifications allowed for the app and not blocked for "New videos". */
@@ -328,6 +357,17 @@ class NewVideoWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Likes, followers, mentions and replies, from the account's notifications.
         runCatching { ActivityAlerts.check(applicationContext) }.onFailure { Log.w("Skipii", "alerts: check failed (${it.message})") }
         NewVideos.chain(applicationContext)
+        return Result.success()
+    }
+}
+
+/** Says a stream the person asked to be reminded of is starting. */
+class UpcomingReminderWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        NewVideos.postReminder(
+            applicationContext, inputData.getString("id").orEmpty(),
+            inputData.getString("title").orEmpty(), inputData.getString("channel").orEmpty(),
+        )
         return Result.success()
     }
 }
