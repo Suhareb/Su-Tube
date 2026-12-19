@@ -1091,6 +1091,7 @@ private fun entries(): List<Entry> = buildList {
     val ha = SettingsPage.Touch
     add(Entry(ha, "haptics", str(R.string.settings_haptics), listOf(str(R.string.haptics_line), "vibration", "vibrate", "touch feedback")))
     add(Entry(ha, "haptics_strength", str(R.string.haptics_strength_title), listOf("light", "medium", "strong", "vibration")))
+    add(Entry(ha, "haptics_ignore_system", str(R.string.haptics_ignore_title), listOf(str(R.string.haptics_ignore_line), "system", "touch feedback")))
     add(Entry(ha, "haptics_test", str(R.string.haptics_test_title), listOf(str(R.string.haptics_test_line), "vibration")))
     Haptics.Category.entries.forEach { add(Entry(ha, "haptics_${it.name}", str(hapticsTitle(it)), listOf(str(hapticsLine(it)), "vibration"))) }
     val nt = SettingsPage.Notifications
@@ -1713,8 +1714,13 @@ private fun hapticsIcon(c: Haptics.Category) = when (c) {
 
 @Composable
 private fun HapticsPage() {
+    val context = LocalContext.current
     Spacer(Modifier.height(14.dp))
-    Joined(3) { i, shape ->
+    if (Haptics.systemOff(context)) {
+        Note(stringResource(R.string.haptics_system_off))
+        Spacer(Modifier.height(10.dp))
+    }
+    Joined(4) { i, shape ->
         when (i) {
             0 -> SwitchSetting(
                 "haptics", shape, stringResource(R.string.settings_haptics), stringResource(R.string.haptics_line),
@@ -1729,6 +1735,10 @@ private fun HapticsPage() {
                 ),
                 Haptics.strength, icon = Icons.Rounded.Vibration,
             ) { Haptics.chooseStrength(it); if (Haptics.enabled) Haptics.test(Haptics.Kind.CONFIRM) }
+            2 -> SwitchSetting(
+                "haptics_ignore_system", shape, stringResource(R.string.haptics_ignore_title), stringResource(R.string.haptics_ignore_line),
+                Haptics.ignoreSystem, icon = Icons.Rounded.Vibration, enabled = Haptics.enabled,
+            ) { Haptics.chooseIgnoreSystem(it) }
             else -> LinkSetting(
                 "haptics_test", shape, Icons.Rounded.TouchApp, stringResource(R.string.haptics_test_title), stringResource(R.string.haptics_test_line),
             ) { if (Haptics.enabled) Haptics.test(Haptics.Kind.SUCCESS) }

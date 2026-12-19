@@ -40,6 +40,9 @@ object Haptics {
         private set
     var strength by mutableStateOf(Strength.Medium)
         private set
+    /** Play even where Android's touch feedback is switched off in system settings. */
+    var ignoreSystem by mutableStateOf(false)
+        private set
     private val categories = Category.entries.associateWith { mutableStateOf(true) }
 
     fun init(context: Context) {
@@ -47,12 +50,14 @@ object Haptics {
         prefs = p
         enabled = p.getBoolean("enabled", true)
         strength = Strength.entries.firstOrNull { it.key == p.getString("strength", null) } ?: Strength.Medium
+        ignoreSystem = p.getBoolean("ignore_system", false)
         Category.entries.forEach { categories.getValue(it).value = p.getBoolean("cat_${it.name}", true) }
         vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         else @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
     }
 
     fun chooseEnabled(on: Boolean) { enabled = on; prefs?.edit()?.putBoolean("enabled", on)?.apply() }
+    fun chooseIgnoreSystem(on: Boolean) { ignoreSystem = on; prefs?.edit()?.putBoolean("ignore_system", on)?.apply() }
     fun chooseStrength(s: Strength) { strength = s; prefs?.edit()?.putString("strength", s.key)?.apply() }
     fun on(c: Category): Boolean = categories.getValue(c).value
     fun choose(c: Category, on: Boolean) { categories.getValue(c).value = on; prefs?.edit()?.putBoolean("cat_${c.name}", on)?.apply() }
@@ -82,30 +87,58 @@ object Haptics {
     fun test(kind: Kind) {
         val view = window?.get() ?: return
         lastAt = 0L
-        play(view, kind, strength)
+        play(view, kind, strength, forced = true)
     }
 
-    private fun play(view: View, kind: Kind, s: Strength) {
+    private fun systemOn(context: Context): Boolean =
+        runCatching { Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 1 }.getOrDefault(true)
+
+    /** Android's touch feedback is switched off in system settings (many phones ship it that way). */
+    fun systemOff(context: Context): Boolean = !systemOn(context)
+
+    private fun play(view: View, kind: Kind, s: Strength, forced: Boolean = false) {
+        val ctx = view.context
+        if (!systemOn(ctx)) {
+            // The view's own haptics would be dropped: only play if the user asked for that (the switch, or the test button).
+            if (forced || ignoreSystem) vibrate(ctx, kind, s)
+            return
+        }
         val sdk = Build.VERSION.SDK_INT
-        val strong = s == Strength.Strong
-        // Standard constants first.
-        val effect = when (kind) {
-            Kind.SUCCESS -> if (strong) Effect.DoubleClick else if (sdk >= 30) Effect.Constant(HapticFeedbackConstants.CONFIRM) else Effect.Constant(HapticFeedbackConstants.KEYBOARD_TAP)
-            Kind.WARNING -> if (strong) Effect.Heavy else if (s == Strength.Medium) Effect.Constant(HapticFeedbackConstants.LONG_PRESS) else Effect.Constant(HapticFeedbackConstants.CONTEXT_CLICK)
-            Kind.ERROR -> if (strong) Effect.Buzz else if (sdk >= 30) Effect.Constant(HapticFeedbackConstants.REJECT) else Effect.Constant(HapticFeedbackConstants.LONG_PRESS)
-            else -> Effect.Constant(constantFor(kind, s))
-        }
-        when (effect) {
-            is Effect.Constant -> view.performHapticFeedback(effect.id)
-            else -> if (!custom(view.context, effect)) view.performHapticFeedback(constantFor(Kind.CONFIRM, s))
-        }
+        val ok = view.performHapticFeedback(
+            when (kind) {
+                Kind.SUCCESS -> if (s == Strength.Strong) HapticFeedbackConstants.LONG_PRESS else if (sdk >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+                Kind.WARNING -> if (s == Strength.Light) HapticFeedbackConstants.CONTEXT_CLICK else HapticFeedbackConstants.LONG_PRESS
+                Kind.ERROR -> if (sdk >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                else -> constantFor(kind, s)
+            },
+        )
+        // Some views and windows refuse: the vibrator itself is the safety net.
+        if (!ok) vibrate(ctx, kind, s)
     }
 
-    private sealed class Effect {
-        class Constant(val id: Int) : Effect()
-        object DoubleClick : Effect()
-        object Heavy : Effect()
-        object Buzz : Effect()
+    /** The vibrator directly, for when the view's haptics are off or refused. Predefined effects where there are some. */
+    private fun vibrate(context: Context, kind: Kind, s: Strength) {
+        val v = vibrator?.takeIf { it.hasVibrator() } ?: return
+        val step = when (s) { Strength.Light -> -1; Strength.Medium -> 0; Strength.Strong -> 1 }
+        val effect: VibrationEffect = if (Build.VERSION.SDK_INT >= 29) {
+            val ladder = intArrayOf(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_CLICK, VibrationEffect.EFFECT_HEAVY_CLICK)
+            val base = when (kind) { Kind.TICK -> 0; Kind.TAP -> 1; Kind.CONFIRM -> 1; Kind.LONG_PRESS -> 2; Kind.WARNING -> 2; else -> 1 }
+            when (kind) {
+                Kind.SUCCESS -> VibrationEffect.createPredefined(if (s == Strength.Light) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
+                Kind.ERROR ->
+                    if (v.hasAmplitudeControl()) VibrationEffect.createWaveform(longArrayOf(0, 30, 60, 40), intArrayOf(0, 200, 0, 255), -1)
+                    else VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+                else -> VibrationEffect.createPredefined(ladder[(base + step).coerceIn(0, 2)])
+            }
+        } else {
+            val ms = when (kind) { Kind.TICK -> 8L; Kind.TAP, Kind.CONFIRM -> 14L; else -> 28L } + step * 6L
+            VibrationEffect.createOneShot(ms.coerceAtLeast(6L), VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        runCatching {
+            // Alarm usage: it is not dropped by the touch-feedback switch that brought us here.
+            if (Build.VERSION.SDK_INT >= 33) v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+            else @Suppress("DEPRECATION") v.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        }
     }
 
     private fun constantFor(kind: Kind, s: Strength): Int {
@@ -133,22 +166,5 @@ object Haptics {
             // Handled in play(); here only as the fallback.
             Kind.SUCCESS, Kind.WARNING, Kind.ERROR -> HapticFeedbackConstants.LONG_PRESS
         }
-    }
-
-    /** A predefined or short waveform effect, only if touch feedback is on in system settings and the vibrator is there. */
-    private fun custom(context: Context, effect: Effect): Boolean {
-        val v = vibrator?.takeIf { it.hasVibrator() } ?: return false
-        val system = runCatching { Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 1 }.getOrDefault(true)
-        if (!system) return true // the user turned touch feedback off: nothing to play, and nothing to fall back to either
-        val e = when (effect) {
-            Effect.DoubleClick -> if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK) else return false
-            Effect.Heavy -> if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK) else return false
-            Effect.Buzz -> if (v.hasAmplitudeControl()) VibrationEffect.createWaveform(longArrayOf(0, 30, 60, 40), intArrayOf(0, 200, 0, 255), -1) else return false
-            is Effect.Constant -> return false
-        }
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
-            else @Suppress("DEPRECATION") v.vibrate(e, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        }.isSuccess
     }
 }

@@ -221,6 +221,9 @@
     <string name="haptics_strong" translatable="false">Strong</string>
     <string name="haptics_test_title" translatable="false">Try it</string>
     <string name="haptics_test_line" translatable="false">Plays a success buzz at the intensity you picked.</string>
+    <string name="haptics_ignore_title" translatable="false">Also when Android\'s touch feedback is off</string>
+    <string name="haptics_ignore_line" translatable="false">Plays through the vibrator even if touch feedback is switched off in system settings.</string>
+    <string name="haptics_system_off" translatable="false">Touch feedback is switched off in Android settings, so these stay quiet unless you turn on the option below. The Try it button always plays.</string>
     <string name="haptics_where" translatable="false">Where it is used</string>
     <string name="haptics_cat_player" translatable="false">Player</string>
     <string name="haptics_cat_player_line" translatable="false">Play, pause, next, fullscreen, lock, speed, double-tap seek, hold for 2x, brightness and volume.</string>
