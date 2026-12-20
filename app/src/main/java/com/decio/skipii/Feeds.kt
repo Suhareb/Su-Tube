@@ -614,13 +614,13 @@ fun LazyListScope.videoCards(
     }
     fun Modifier.first(video: VideoItem) = if (firstFocus != null && video === videos.firstOrNull()) focusRequester(firstFocus) else this
     if (columns <= 1) {
-        items(videos, key = { it.id }) { video -> Card(video, Modifier.first(video)) }
+        items(videos, key = { it.id }) { video -> Card(video, Modifier.first(video).animateItem()) }
         return
     }
     val cells: List<Any> = if (extra != null && videos.isNotEmpty()) videos.take(1) + ExtraCell + videos.drop(1) else videos
     // A row keeps its first video's key (always a video), so rows already shown stay put as more load.
     items(cells.chunked(columns), key = { row -> "row-" + (row.first() as VideoItem).id }) { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp)) {
+        Row(Modifier.animateItem().fillMaxWidth().padding(horizontal = 5.dp)) {
             row.forEach { cell ->
                 if (cell is VideoItem) Card(cell, Modifier.weight(1f).first(cell))
                 else extra?.invoke(Modifier.weight(1f))

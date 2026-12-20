@@ -13,6 +13,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -40,6 +45,13 @@ object Motion {
     val Exit = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
     /** A spring-like pop with one overshoot, for things driven by a progress (no time of their own). */
     val Pop = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+    /** Small, immediate responses: a button changing state, an icon swapping, a chip appearing. */
+    const val FastMs = 140
+    /** The ordinary length of a transition between two states of one component. */
+    const val StandardMs = 240
+    /** Tween on the emphasized curve at the fast length (reduced motion: no time at all). */
+    fun <T> fast(reduced: Boolean = false): androidx.compose.animation.core.FiniteAnimationSpec<T> = if (reduced) snap() else tween(FastMs, easing = Emphasized)
+    fun <T> standard(reduced: Boolean = false): androidx.compose.animation.core.FiniteAnimationSpec<T> = if (reduced) snap() else tween(StandardMs, easing = Emphasized)
     const val PageEnterMs = 220
     const val PageRiseMs = 280
     const val PageExitMs = 90
@@ -51,15 +63,73 @@ object Motion {
     const val ControlsHideMs = 2_000L
 }
 
-/** True when animations are off system-wide; all motion collapses to instant switches. */
+/**
+ * The user's own motion choice (Settings > Customize > Reduce motion), on top of Android's. When on, the decorative motion
+ * collapses to instant switches everywhere [rememberReducedMotion] is asked, while state changes still show.
+ */
+object MotionPrefs {
+    private var prefs: android.content.SharedPreferences? = null
+    var reduced by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun init(context: android.content.Context) {
+        val p = context.getSharedPreferences("motion", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        reduced = p.getBoolean("reduced", false)
+    }
+
+    fun choose(on: Boolean) { reduced = on; prefs?.edit()?.putBoolean("reduced", on)?.apply() }
+}
+
+/** True when animations are off system-wide, or reduced in the app; all motion collapses to instant switches. */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
+    val system = remember(context) {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f) == 0f
     }
+    return system || MotionPrefs.reduced
+}
+
+/**
+ * Play and pause as one icon that changes: the old one shrinks away as the new one grows in (just a swap when motion
+ * is reduced). Size it with [modifier]; the icons fill it.
+ */
+@Composable
+fun PlayPauseIcon(playing: Boolean, description: String?, tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedContent(
+        targetState = playing,
+        modifier = modifier,
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        transitionSpec = {
+            if (reduced) androidx.compose.animation.fadeIn(snap()) togetherWith androidx.compose.animation.fadeOut(snap())
+            else (androidx.compose.animation.fadeIn(tween(Motion.FastMs, delayMillis = 40)) +
+                androidx.compose.animation.scaleIn(tween(Motion.FastMs, easing = Motion.Emphasized), initialScale = 0.7f)) togetherWith
+                (androidx.compose.animation.fadeOut(tween(90)) + androidx.compose.animation.scaleOut(tween(90), targetScale = 0.7f))
+        },
+        label = "playPause",
+    ) { isPlaying ->
+        androidx.compose.material3.Icon(
+            if (isPlaying) androidx.compose.material.icons.Icons.Rounded.Pause else androidx.compose.material.icons.Icons.Rounded.PlayArrow,
+            description, tint = tint, modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** The clear (x) button of a search field: it grows in when there is text and shrinks away when there isn't. */
+@Composable
+fun ClearButtonVisibility(visible: Boolean, content: @Composable () -> Unit) {
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = if (reduced) androidx.compose.animation.EnterTransition.None
+        else androidx.compose.animation.fadeIn(tween(Motion.FastMs)) + androidx.compose.animation.scaleIn(tween(Motion.FastMs, easing = Motion.Emphasized), initialScale = 0.6f),
+        exit = if (reduced) androidx.compose.animation.ExitTransition.None
+        else androidx.compose.animation.fadeOut(tween(90)) + androidx.compose.animation.scaleOut(tween(90), targetScale = 0.6f),
+    ) { content() }
 }
 
 /**

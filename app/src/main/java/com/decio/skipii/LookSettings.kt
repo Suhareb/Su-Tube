@@ -272,6 +272,17 @@ fun CustomizePage(scroll: androidx.compose.foundation.ScrollState) {
         }
     }
 
+    // ── Motion ──
+    Spacer(Modifier.height(18.dp))
+    GroupTitle("Motion")
+    Joined(1) { _, shape ->
+        SwitchSetting(
+            "look_reduce_motion", shape, "Reduce motion",
+            "Skips the decorative movement (page slides, icon morphs, pop-ins) and keeps what shows a change. Android's own animation setting still applies.",
+            MotionPrefs.reduced, icon = Icons.Rounded.AutoAwesome,
+        ) { MotionPrefs.choose(it) }
+    }
+
     // ── Effects ──
     Spacer(Modifier.height(18.dp))
     GroupTitle("Animated effects")

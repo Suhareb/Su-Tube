@@ -898,8 +898,8 @@ private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled:
         if (buffering) {
             MorphLoader(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.4f))
         } else {
-            Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            PlayPauseIcon(
+                playing,
                 stringResource(if (playing) R.string.video_pause else R.string.video_play),
                 tint = c.onPrimary,
                 modifier = Modifier.size(size * 0.46f).squishOn(playing),
@@ -1866,8 +1866,8 @@ fun MorphPlayButton(
         if (buffering) {
             MorphLoader(color = content, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.42f))
         } else {
-            Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            PlayPauseIcon(
+                playing,
                 stringResource(if (playing) R.string.video_pause else R.string.video_play),
                 tint = content,
                 modifier = Modifier.size(size * 0.46f),

@@ -1083,6 +1083,7 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(ap, "swipe_not_interested", str(R.string.ui_swipe_ni_title), listOf(str(R.string.ui_swipe_ni_line), "swipe", "not interested", "dismiss", "home")))
     add(Entry(ap, "theme", str(R.string.settings_theme), listOf(str(R.string.ui_theme_wallpaper)) + SKIPII_THEMES.map { it.name }))
     add(Entry(SettingsPage.Customize, "look_gradient", "Gradient background", listOf("gradient", "colour", "color", "background")))
+    add(Entry(SettingsPage.Customize, "look_reduce_motion", "Reduce motion", listOf("animation", "reduced", "accessibility", "motion")))
     add(Entry(SettingsPage.Customize, "look_effects", "Animated effects", listOf("particles", "stars", "glitter", "glow", "animation")))
     add(Entry(SettingsPage.Customize, "look_image_pick", "Background picture", listOf("image", "gallery", "wallpaper", "photo")))
     add(Entry(SettingsPage.Customize, "look_roles", "Your own colours", listOf("hex", "primary", "secondary", "tertiary", "accent", "surface")))

@@ -248,7 +248,7 @@ fun ListSearchField(value: String, onChange: (String) -> Unit, hint: String, mod
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (value.isNotEmpty()) {
+        ClearButtonVisibility(value.isNotEmpty()) {
             Box(Modifier.size(40.dp).pressable { onChange("") }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, stringResource(R.string.ui_clear_search), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }

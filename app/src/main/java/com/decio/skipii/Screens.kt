@@ -928,7 +928,7 @@ private fun HistorySearchField(value: String, onChange: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (value.isNotEmpty()) {
+        ClearButtonVisibility(value.isNotEmpty()) {
             Box(Modifier.size(40.dp).pressable { onChange("") }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, stringResource(R.string.ui_clear_search), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
@@ -1376,7 +1376,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                             },
                         )
                     }
-                    if (state.query.isNotEmpty()) {
+                    ClearButtonVisibility(state.query.isNotEmpty()) {
                         Box(
                             modifier = Modifier.size(44.dp).pressable { state.query = "" },
                             contentAlignment = Alignment.Center,

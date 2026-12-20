@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.focus.onFocusChanged
@@ -545,8 +546,14 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
+    // Rises and fades in once when it appears (not again on recomposition); nothing loops.
+    val reduced = rememberReducedMotion()
+    val enter = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) enter.animateTo(1f, tween(Motion.StandardMs + 80, easing = Motion.Emphasized)) }
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 48.dp),
+        modifier = modifier.fillMaxWidth()
+            .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 14.dp.toPx() }
+            .padding(horizontal = 36.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
