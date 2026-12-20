@@ -628,7 +628,7 @@ fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = 
             if (blurPx > 0.5f && android.os.Build.VERSION.SDK_INT >= 31 && size.width > 0f && size.height > 0f) {
                 layer.renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx, blurPx, androidx.compose.ui.graphics.TileMode.Clamp)
                 layer.record { backdrop() }
-                androidx.compose.ui.graphics.layer.drawLayer(layer)
+                drawLayer(layer)
                 drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
             } else {
                 // Look first, then the colour over it, then the effects on top (as before).
