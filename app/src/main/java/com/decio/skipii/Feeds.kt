@@ -473,6 +473,8 @@ class LibraryData(scope: CoroutineScope, context: Context) {
     val home = FeedState(scope, prefetchTop = 2, freshOnRefresh = true) { InnerTube.home(it) }
     /** Home when nobody is signed in (or in Incognito): public videos. */
     val publicHome = FeedState(scope, prefetchTop = 2, freshOnRefresh = true) { InnerTube.publicHome(it) }
+    /** Trending, one feed per topic ([HomeMode.categories]). */
+    val trending = List(HomeMode.categories.size) { cat -> FeedState(scope, prefetchTop = 2) { InnerTube.trending(cat, it) } }
     val subscriptions = FeedState(scope, prefetchTop = 2) { InnerTube.subscriptionsFeed(it) }
     // YouTube can take a while to list what was just watched, so the first page also carries what this phone played.
     val history = FeedState(scope) { token ->
@@ -671,9 +673,12 @@ fun FeedList(
     shortsOpen: ((List<VideoItem>, Int) -> Unit)? = null,
     /** Cards swipe right into "Not interested" (Home). */
     swipeAway: Boolean = false,
+    /** The video in focus plays muted in its card (Home and Trending; HomePreview.kt). */
+    autoplay: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val list = rememberScrollToTop(scrollToTop)
+    if (autoplay) HomeAutoplay(list)
     // Fresh content always starts at the top (first load and every refresh).
     LaunchedEffect(feed.generation) { list.scrollToItem(0) }
     val nearEnd by remember {

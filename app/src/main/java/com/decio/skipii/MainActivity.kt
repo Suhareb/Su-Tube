@@ -550,6 +550,8 @@ fun SkipiiApp() {
     }
 
     // A tab tapped (the pill or the rail): a re-tap backs out of a playlist / channel, else scrolls to the top.
+    var homeModeOpen by remember { mutableStateOf(false) }
+
     fun selectTab(selected: Tab) {
         when {
             selected == tab && playlistOverChannel && openPlaylist != null -> openPlaylist = null
@@ -598,6 +600,8 @@ fun SkipiiApp() {
     ) {
         LookClockDriver()
         DownloadAsk()
+        SideEffect { HomePreview.blocked = player.isPlaying || player.expanded }
+        if (homeModeOpen) HomeModeSheet(onDismiss = { homeModeOpen = false }, onPicked = { homeModeOpen = false; if (tab != Tab.Home) selectTab(Tab.Home) else scrollToTop[Tab.Home] = (scrollToTop[Tab.Home] ?: 0) + 1 })
         UpcomingDialog(player)
         // The open player's shape on this window (PlayerUi.kt): the phone page, or on a wide window
         // Rail 3 — beside the rail on a tablet; across the whole screen, split at the fold, on an
@@ -948,6 +952,7 @@ fun SkipiiApp() {
         NavPill(
             selected = tab,
             onSelect = ::selectTab,
+            onHomeLong = { homeModeOpen = true },
             player = player,
             morph = morph,
             controlsActive = PlayerControls.inBar && player.current != null && (player.expanded || morph.dragging),

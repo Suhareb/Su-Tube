@@ -755,6 +755,60 @@ class PlayerState(private val scope: CoroutineScope) {
         if (!player.isPlaying) player.play()
     }
 
+    // ── Sleep timer ──
+    /** When the timer stops playback (wall clock, ms), or null when it isn't set for a time. */
+    var sleepEndsAt by mutableStateOf<Long?>(null)
+        private set
+    /** The timer is set for the end of the video that is playing. */
+    var sleepAtVideoEnd by mutableStateOf(false)
+        private set
+    private var sleepJob: Job? = null
+    val sleepActive: Boolean get() = sleepEndsAt != null || sleepAtVideoEnd
+
+    /** Sets the timer: [minutes] from now, the end of the video ([atVideoEnd]), or off (both empty). */
+    fun setSleep(minutes: Int?, atVideoEnd: Boolean = false) {
+        sleepJob?.cancel()
+        sleepEndsAt = minutes?.let { System.currentTimeMillis() + it * 60_000L }
+        sleepAtVideoEnd = atVideoEnd && minutes == null
+        if (!sleepActive) return
+        Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.PLAYER)
+        sleepJob = scope.launch {
+            while (isActive) {
+                val player = controller
+                if (player == null || current == null) { clearSleep(); return@launch }
+                val end = sleepEndsAt
+                if (end != null) {
+                    val left = end - System.currentTimeMillis()
+                    if (left <= 0L) { stopForSleep(player, fade = true); return@launch }
+                    // Last stretch: finer ticks, so the fade starts on time.
+                    delay(if (left > 12_000L) 1_000L else 250L)
+                } else {
+                    val duration = player.duration
+                    val left = if (duration > 0L && !player.isCurrentMediaItemLive) duration - player.currentPosition else Long.MAX_VALUE
+                    if (player.isPlaying && left < 900L) { stopForSleep(player, fade = false); return@launch }
+                    delay(400L)
+                }
+            }
+        }
+    }
+
+    private fun clearSleep() { sleepEndsAt = null; sleepAtVideoEnd = false }
+
+    /** Eases the volume down over a few seconds (the end of a video just stops), pauses, and puts the volume back. */
+    private suspend fun stopForSleep(player: MediaController, fade: Boolean) {
+        clearSleep()
+        val volume = player.volume
+        if (fade && player.isPlaying) {
+            repeat(10) { step ->
+                player.volume = volume * (1f - (step + 1) / 10f)
+                delay(300L)
+            }
+        }
+        player.pause()
+        player.volume = volume
+        actionMessage = "Sleep timer: playback paused"
+    }
+
     fun togglePlay() {
         val player = controller ?: return
         Haptics.fire(Haptics.Kind.TAP, Haptics.Category.PLAYER)

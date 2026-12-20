@@ -60,6 +60,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         Ambient.init(this)
         Haptics.init(this)
         MotionPrefs.init(this)
+        HomePreview.init(this)
         WatchSync.context = this
         AppUpdate.init(this)
         // Objects that hold Compose state are first touched here, on the main thread and outside any composition.

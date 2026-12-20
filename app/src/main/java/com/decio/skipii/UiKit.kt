@@ -428,6 +428,8 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
     ) {
         Box(Modifier.lookMask()) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 23)
+            // Home autoplay: the video in focus plays here (muted) over its thumbnail (HomePreview.kt).
+            Box(Modifier.matchParentSize().clip(RoundedCornerShape(23.dp))) { HomePreviewLayer(video.id) }
             DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(10.dp), live = video.live, upcoming = video.upcomingAtMs != null)
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart), serverPercent = video.watchedPercent)
             QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(10.dp))

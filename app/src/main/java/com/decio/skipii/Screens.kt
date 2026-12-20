@@ -146,7 +146,9 @@ fun HomeScreen(
             }
         },
     ) { top ->
-        if (signedIn) {
+        if (HomeMode.trending) {
+            TrendingList(lib, contentPadding.withTop(top), onOpen, scrollToTop, top, shortsCard)
+        } else if (signedIn) {
             val home = lib.home
             FeedList(home, contentPadding.withTop(top), onOpen, filter = { !WatchedFilter.hides(it) }, swipeAway = true, header = {
                 // Always present (empty until YouTube sends chips) so their arrival never shifts the list.
@@ -162,12 +164,12 @@ fun HomeScreen(
                         action = plain?.let { { PillButton(it.title, { home.selectChip(it) }) } },
                     )
                 }
-            }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard)
+            }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard, autoplay = true)
         } else {
             // Nobody signed in (or Incognito): public videos, with a note on top about what this is.
             FeedList(lib.publicHome, contentPadding.withTop(top), onOpen, header = {
                 item(key = "publicNote") { PublicNote(onSignIn) }
-            }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard)
+            }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard, autoplay = true)
         }
     }
 }

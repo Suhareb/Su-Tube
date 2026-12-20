@@ -510,6 +510,18 @@ object InnerTube {
     }
 
     /**
+     * Trending, by topic ([category]: 0 all, then gaming, music, sports, podcasts, others): the most watched videos of the
+     * past week for that topic, read anonymously so it's the same worldwide list for everyone.
+     */
+    suspend fun trending(category: Int, next: String? = null): FeedPage = withContext(Dispatchers.IO) {
+        val body = if (next != null) JSONObject().put("continuation", next)
+        else JSONObject()
+            .put("query", when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" })
+            .put("params", searchParams(date = 3, length = null, sort = 3))
+        parseFeed(post("search", body, anonymous = true))
+    }
+
+    /**
      * A channel's uploads (Videos tab), members-only ones filtered out like everywhere else. The
      * first page carries the tab's sort as chips (Latest · Popular · Oldest); a chip's token is a
      * continuation that reloads the list in that order, read like any next page.

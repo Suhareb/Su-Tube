@@ -1083,12 +1083,14 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(ap, "swipe_not_interested", str(R.string.ui_swipe_ni_title), listOf(str(R.string.ui_swipe_ni_line), "swipe", "not interested", "dismiss", "home")))
     add(Entry(ap, "theme", str(R.string.settings_theme), listOf(str(R.string.ui_theme_wallpaper)) + SKIPII_THEMES.map { it.name }))
     add(Entry(SettingsPage.Customize, "look_gradient", "Gradient background", listOf("gradient", "colour", "color", "background")))
+    add(Entry(SettingsPage.Customize, "look_panel_blur", "Panel blur", listOf("frosted", "glass", "blur", "panels", "opacity")))
     add(Entry(SettingsPage.Customize, "look_reduce_motion", "Reduce motion", listOf("animation", "reduced", "accessibility", "motion")))
     add(Entry(SettingsPage.Customize, "look_effects", "Animated effects", listOf("particles", "stars", "glitter", "glow", "animation")))
     add(Entry(SettingsPage.Customize, "look_image_pick", "Background picture", listOf("image", "gallery", "wallpaper", "photo")))
     add(Entry(SettingsPage.Customize, "look_roles", "Your own colours", listOf("hex", "primary", "secondary", "tertiary", "accent", "surface")))
     add(Entry(SettingsPage.Customize, "look_performance", "Reduced effects", listOf("performance", "battery", "lite")))
     add(Entry(SettingsPage.Language, "lang", str(R.string.language_title), AppLanguage.choices.map { it.name } + str(R.string.language_phone)))
+    add(Entry(SettingsPage.Playback, "home_autoplay", "Autoplay on Home", listOf("preview", "scroll", "muted", "feed")))
     val ha = SettingsPage.Touch
     add(Entry(ha, "haptics", str(R.string.settings_haptics), listOf(str(R.string.haptics_line), "vibration", "vibrate", "touch feedback")))
     add(Entry(ha, "haptics_strength", str(R.string.haptics_strength_title), listOf("light", "medium", "strong", "vibration")))
@@ -1366,6 +1368,14 @@ private fun PlaybackPage(player: PlayerState) {
     }
     val picture = if (tv) listOf(0, 1, 3) else listOf(0, 1, 2, 3)
     Spacer(Modifier.height(14.dp))
+    Joined(1) { _, shape ->
+        SwitchSetting(
+            "home_autoplay", shape, "Autoplay on Home",
+            "The video in focus plays, muted, in its card as you scroll Home and Trending. Stops when you scroll or open a video.",
+            HomePreview.enabled, icon = Icons.Rounded.PlayCircle,
+        ) { HomePreview.choose(it) }
+    }
+    Spacer(Modifier.height(18.dp))
     // The controls and how they behave.
     Joined(controls.size) { i, shape ->
         when (controls[i]) {

@@ -346,12 +346,20 @@ fun CustomizePage(scroll: androidx.compose.foundation.ScrollState) {
     // ── Panels ──
     Spacer(Modifier.height(18.dp))
     GroupTitle("Panels")
-    Joined(if (k.panels) 2 else 1) { i, shape ->
+    Joined(if (k.panels) 3 else 1) { i, shape ->
         if (i == 0) SwitchSetting(
             "look_panels", shape, "Theme the panels",
             "The comments panel, the video page, the tab bar and the video cards let the gradient or picture show through. Other windows stay as they are.",
             k.panels,
         ) { v -> Look.update { it.copy(panels = v) } }
+        else if (i == 2) SettingBox("look_panel_blur", shape) {
+            SliderRow("Panel blur", k.panelBlur, 0f, 40f, if (k.panelBlur < 1f) "Off" else "${k.panelBlur.toInt()} dp") { v -> Look.update { it.copy(panelBlur = v) } }
+            Text(
+                if (android.os.Build.VERSION.SDK_INT >= 31) "Frosts the picture, gradient and effects showing through a panel, so a see-through panel stays readable."
+                else "Needs Android 12 or newer.",
+                color = c.onSurfaceVariant, fontSize = 12.5.sp,
+            )
+        }
         else SettingBox("look_panel_opacity", shape) {
             SliderRow("Panel opacity", k.panelOpacity, 0f, 1f, if (k.panelOpacity <= 0.01f) "Clear" else "${(k.panelOpacity * 100).toInt()}%") { v -> Look.update { it.copy(panelOpacity = v) } }
             Text("Clear shows the background fully; 100% is the plain panel colour.", color = c.onSurfaceVariant, fontSize = 12.5.sp)

@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -180,10 +182,13 @@ private const val BarBurstWindowMs = 700L
  * 0.5.50: on the Shorts tab the tabs drop out and the bar's tone fades along [shorts] (0..1)
  * while the glass bar (Shorts.kt) splits out of the same spot; [tabsEnabled] is off meanwhile.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NavPill(
     selected: Tab,
     onSelect: (Tab) -> Unit,
+    /** A long press on the Home button (My feed / Trending). */
+    onHomeLong: () -> Unit = {},
     player: PlayerState,
     morph: PlayerMorph,
     controlsActive: Boolean,
@@ -404,7 +409,10 @@ internal fun NavPill(
                                 // While the player owns the bar there's no click handler at all,
                                 // so touches reach the player buttons above.
                                 .then(
-                                    if (controlsActive || !tabsEnabled) Modifier else Modifier.clickable(interactionSource = interaction, indication = null) {
+                                    if (controlsActive || !tabsEnabled) Modifier else Modifier.combinedClickable(
+                                        interactionSource = interaction, indication = null,
+                                        onLongClick = if (t == Tab.Home) ({ Haptics.fire(Haptics.Kind.LONG_PRESS, Haptics.Category.UI); onHomeLong() }) else null,
+                                    ) {
                                         Haptics.fire(Haptics.Kind.TAP, Haptics.Category.UI)
                                         onSelect(t)
                                     },

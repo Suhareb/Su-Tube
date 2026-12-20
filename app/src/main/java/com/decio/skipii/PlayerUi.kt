@@ -65,6 +65,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -807,7 +809,54 @@ private fun PlayerActions(state: PlayerState) {
                 description = stringResource(R.string.player_transcript),
             ) { state.sheet = PlayerSheet.Transcript }
         }
+        // Stops playback after a while, or when this video ends (opens SleepTimerDialog).
+        var sleepOpen by remember { mutableStateOf(false) }
+        var now by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(state.sleepEndsAt) {
+            while (state.sleepEndsAt != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(15_000L) }
+        }
+        val remaining = state.sleepEndsAt?.let { (((it - now).coerceAtLeast(0L) + 59_999L) / 60_000L).toInt() }
+        ActionPill(
+            icon = Icons.Rounded.Timer,
+            label = when { remaining != null -> "${remaining}m"; state.sleepAtVideoEnd -> "End"; else -> null },
+            active = state.sleepActive,
+            flourish = null,
+            shape = RoundedCornerShape(22.dp),
+            description = "Sleep timer",
+            labelRollsUp = false,
+        ) { sleepOpen = true }
+        if (sleepOpen) SleepTimerDialog(state) { sleepOpen = false }
     }
+}
+
+/** Picks the sleep timer: a few lengths, the end of this video, or off. */
+@Composable
+private fun SleepTimerDialog(state: PlayerState, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    @Composable
+    fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) { onClick(); onDismiss() }.padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, Modifier.weight(1f), fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.primary else c.onSurface)
+            if (selected) Icon(Icons.Rounded.Check, null, tint = c.primary, modifier = Modifier.size(20.dp))
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sleep timer", fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column {
+                listOf(5, 10, 15, 30, 45, 60).forEach { m ->
+                    Choice("$m minutes", false) { state.setSleep(m) }
+                }
+                Choice("End of this video", state.sleepAtVideoEnd) { state.setSleep(null, atVideoEnd = true) }
+                if (state.sleepActive) Choice("Turn off", false) { state.setSleep(null) }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 /** Lays the content out [x] wider on each side than the parent's padding allows. */

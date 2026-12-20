@@ -75,6 +75,8 @@ data class LookConfig(
     val panels: Boolean = true,
     /** How solid those panels are: 0 fully see-through, 1 the plain colour. */
     val panelOpacity: Float = 0.8f,
+    /** Frosted glass: how much the picture / gradient / effects showing through a panel are blurred (0 = sharp; dp, Android 12+). */
+    val panelBlur: Float = 0f,
 
     val gradientOn: Boolean = false,
     /** "linear", "radial" or "sweep". */
@@ -130,7 +132,7 @@ data class LookConfig(
         put("enabled", enabled)
         put("seed", seed ?: "")
         text?.let { put("text", it) }
-        put("panels", panels); put("panelOpacity", panelOpacity.toDouble())
+        put("panels", panels); put("panelOpacity", panelOpacity.toDouble()); put("panelBlur", panelBlur.toDouble())
         put("rain", rain); put("snow", snow); put("petals", petals)
         put("effectsOver", effectsOver); put("avoidMedia", avoidMedia); put("effectsInSettings", effectsInSettings)
         primary?.let { put("primary", it) }
@@ -173,7 +175,7 @@ data class LookConfig(
             val on = if (j.has("enabled")) j.optBoolean("enabled") else (j.optBoolean("gradientOn") || j.optBoolean("effectsOn") || j.optBoolean("imageOn"))
             return LookConfig(
                 enabled = on, seed = str("seed"), text = str("text"),
-                panels = j.optBoolean("panels", true), panelOpacity = f("panelOpacity", d.panelOpacity, 0f, 1f),
+                panels = j.optBoolean("panels", true), panelOpacity = f("panelOpacity", d.panelOpacity, 0f, 1f), panelBlur = f("panelBlur", d.panelBlur, 0f, 40f),
                 rain = j.optBoolean("rain"), snow = j.optBoolean("snow"), petals = j.optBoolean("petals"),
                 effectsOver = j.optBoolean("effectsOver"), avoidMedia = j.optBoolean("avoidMedia", true),
                 effectsInSettings = j.optBoolean("effectsInSettings"),
@@ -603,20 +605,44 @@ fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = 
         this.background(color)
     } else {
         var origin by remember { mutableStateOf(Offset.Zero) }
+        val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
         this.onGloballyPositioned { origin = it.positionInWindow() }.drawBehind {
             drawRect(color.copy(alpha = 1f))
             val win = Look.windowSize
-            if (win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
-                translate(-origin.x, -origin.y) { drawLook(section ?: Look.section, Look.cfg, Look.image, win) }
+            val sectionName = section ?: Look.section
+            // The picture / gradient and (when they sit behind the app) the effects, as seen through this panel.
+            val backdrop: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                if (win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                    translate(-origin.x, -origin.y) { drawLook(sectionName, Look.cfg, Look.image, win) }
+                }
+                if (!Look.cfg.effectsOver && Look.anyEffect() && win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                    translate(-origin.x, -origin.y) {
+                        val old = drawContext.size
+                        drawContext.size = win
+                        drawEffects(Look.cfg, null)
+                        drawContext.size = old
+                    }
+                }
             }
-            drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
-            // With the effects set to sit behind the app, the panels show them too (they'd otherwise hide them).
-            if (!Look.cfg.effectsOver && Look.anyEffect() && win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
-                translate(-origin.x, -origin.y) {
-                    val old = drawContext.size
-                    drawContext.size = win
-                    drawEffects(Look.cfg, null)
-                    drawContext.size = old
+            val blurPx = Look.cfg.panelBlur.dp.toPx()
+            if (blurPx > 0.5f && android.os.Build.VERSION.SDK_INT >= 31 && size.width > 0f && size.height > 0f) {
+                layer.renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx, blurPx, androidx.compose.ui.graphics.TileMode.Clamp)
+                layer.record { backdrop() }
+                androidx.compose.ui.graphics.layer.drawLayer(layer)
+                drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
+            } else {
+                // Look first, then the colour over it, then the effects on top (as before).
+                if (win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                    translate(-origin.x, -origin.y) { drawLook(sectionName, Look.cfg, Look.image, win) }
+                }
+                drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
+                if (!Look.cfg.effectsOver && Look.anyEffect() && win.width > 0f) clipRect(0f, 0f, size.width, size.height) {
+                    translate(-origin.x, -origin.y) {
+                        val old = drawContext.size
+                        drawContext.size = win
+                        drawEffects(Look.cfg, null)
+                        drawContext.size = old
+                    }
                 }
             }
         }
