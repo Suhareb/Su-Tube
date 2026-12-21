@@ -65,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.snapshotFlow
@@ -388,7 +389,7 @@ fun PlayerScreen(
             if (layout == PlayerLayout.Phone) {
                     val related = details?.related.orEmpty()
                     if (related.isNotEmpty()) {
-                        item(key = "moreTitle") { SectionTitle(stringResource(R.string.player_more_videos)) }
+                        item(key = "moreTitle") { MoreVideosTitle() }
                         items(related, key = { "rel-" + it.id }) { video ->
                             VideoCard(video, onClick = { onOpen(video) }, modifier = Modifier.padding(horizontal = 14.dp))
                         }
@@ -523,7 +524,7 @@ private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, co
         else -> related
     }
     LazyColumn(modifier, contentPadding = contentPadding) {
-        item(key = "title") { SectionTitle(stringResource(R.string.player_more_videos)) }
+        item(key = "title") { MoreVideosTitle() }
         if (fromChannel.isNotEmpty() && fromChannel.size < related.size) item(key = "filters") {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -826,6 +827,21 @@ private fun PlayerActions(state: PlayerState) {
             labelRollsUp = false,
         ) { sleepOpen = true }
         if (sleepOpen) SleepTimerDialog(state) { sleepOpen = false }
+    }
+}
+
+/** The More videos title with the Autoplay next switch at its right end. */
+@Composable
+private fun MoreVideosTitle() {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle(stringResource(R.string.player_more_videos), Modifier.weight(1f))
+        Text("Autoplay", Modifier.padding(top = 12.dp, end = 2.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant)
+        androidx.compose.material3.Switch(
+            checked = AutoplayNext.on,
+            onCheckedChange = { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER); AutoplayNext.choose(it) },
+            modifier = Modifier.padding(top = 12.dp).scale(0.8f),
+        )
     }
 }
 

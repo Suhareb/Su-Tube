@@ -78,6 +78,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ClosedCaption
@@ -1090,6 +1091,7 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(SettingsPage.Customize, "look_roles", "Your own colours", listOf("hex", "primary", "secondary", "tertiary", "accent", "surface")))
     add(Entry(SettingsPage.Customize, "look_performance", "Reduced effects", listOf("performance", "battery", "lite")))
     add(Entry(SettingsPage.Language, "lang", str(R.string.language_title), AppLanguage.choices.map { it.name } + str(R.string.language_phone)))
+    add(Entry(SettingsPage.Language, "region", "Region", listOf("country", "videos", "trending", "location")))
     add(Entry(SettingsPage.Playback, "home_autoplay", "Autoplay on Home", listOf("preview", "scroll", "muted", "feed")))
     val ha = SettingsPage.Touch
     add(Entry(ha, "haptics", str(R.string.settings_haptics), listOf(str(R.string.haptics_line), "vibration", "vibrate", "touch feedback")))
@@ -1948,6 +1950,49 @@ private fun LanguagePage() {
         }
     }
     Note(stringResource(R.string.language_line))
+
+    // Where the videos come from.
+    var regionOpen by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(18.dp))
+    GroupLabel("Region")
+    Joined(1) { _, shape ->
+        LinkSetting(
+            "region", shape, Icons.Rounded.Public, "Region",
+            "Videos are coming from ${Region.label()}",
+        ) { regionOpen = true }
+    }
+    Note("Decides which country's Home, search results, Trending and related videos you see. The app's language doesn't change.")
+    if (regionOpen) RegionDialog { regionOpen = false }
+}
+
+@Composable
+private fun RegionDialog(onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val names = remember { Region.codes.map { it to Region.name(it) }.sortedBy { it.second } }
+    @Composable
+    fun Row(label: String, selected: Boolean, onClick: () -> Unit) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) { onClick(); onDismiss() }.padding(horizontal = 6.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, Modifier.weight(1f), fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, color = if (selected) c.primary else c.onSurface)
+            if (selected) Icon(Icons.Rounded.Check, null, tint = c.primary, modifier = Modifier.size(20.dp))
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Region", fontWeight = FontWeight.ExtraBold) },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                item(key = "auto") { Row("Automatic (${Region.name(Region.automatic)})", Region.picked == null) { Region.choose(null) } }
+                items(names.size, key = { names[it].first }) { i ->
+                    val (code, name) = names[i]
+                    Row(name, Region.picked == code) { Region.choose(code) }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

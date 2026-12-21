@@ -402,9 +402,9 @@ object InnerTube {
     internal fun postAny(endpoint: String, body: JSONObject): JSONObject =
         if (Account.signedIn) post(endpoint, body) else post(endpoint, body, anonymous = true)
 
-    internal fun post(endpoint: String, body: JSONObject, anonymous: Boolean = false): JSONObject {
+    internal fun post(endpoint: String, body: JSONObject, anonymous: Boolean = false, gl: String? = null): JSONObject {
         val auth = if (anonymous) null else Account.authorization() ?: throw NotSignedInException()
-        val cacheKey = ResponseCache.keyFor(endpoint, body, anonymous)
+        val cacheKey = ResponseCache.keyFor(endpoint, body, anonymous)?.let { "$it|${gl ?: Region.code}" }
         cacheKey?.let { key -> ResponseCache.get(key)?.let { return JSONObject(it) } }
         body.put(
             "context",
@@ -414,7 +414,7 @@ object InnerTube {
                     .put("clientName", "WEB")
                     .put("clientVersion", Account.clientVersion())
                     .put("hl", "en")
-                    .put("gl", "US")
+                    .put("gl", gl ?: Region.code)
                     .apply { Account.visitorData()?.let { put("visitorData", it) } },
             ),
         )
@@ -513,12 +513,13 @@ object InnerTube {
      * Trending, by topic ([category]: 0 all, then gaming, music, sports, podcasts, others): the most watched videos of the
      * past week for that topic, read anonymously so it's the same worldwide list for everyone.
      */
-    suspend fun trending(category: Int, next: String? = null): FeedPage = withContext(Dispatchers.IO) {
+    suspend fun trending(category: Int, next: String? = null, regional: Boolean = false): FeedPage = withContext(Dispatchers.IO) {
         val body = if (next != null) JSONObject().put("continuation", next)
         else JSONObject()
             .put("query", when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" })
             .put("params", searchParams(date = 3, length = null, sort = 3))
-        parseFeed(post("search", body, anonymous = true))
+        // Trending is the one list for everyone (the US edition, YouTube's largest); the regional one is the chosen region's.
+        parseFeed(post("search", body, anonymous = true, gl = if (regional) null else "US"))
     }
 
     /**

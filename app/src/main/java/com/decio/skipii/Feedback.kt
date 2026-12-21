@@ -67,12 +67,12 @@ fun FeedbackDialog(onDismiss: () -> Unit) {
                         appendLine(body.trim())
                         appendLine()
                         appendLine("—")
-                        appendLine("Skipii ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                        appendLine("Su-Tube ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                         append("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                     }
                     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
                         putExtra(Intent.EXTRA_EMAIL, arrayOf(FeedbackAddress))
-                        putExtra(Intent.EXTRA_SUBJECT, "[Skipii $kind] ${title.trim()}")
+                        putExtra(Intent.EXTRA_SUBJECT, "[Su-Tube $kind] ${title.trim()}")
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
                     runCatching { context.startActivity(intent) }

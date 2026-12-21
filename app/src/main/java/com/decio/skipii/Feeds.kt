@@ -475,6 +475,8 @@ class LibraryData(scope: CoroutineScope, context: Context) {
     val publicHome = FeedState(scope, prefetchTop = 2, freshOnRefresh = true) { InnerTube.publicHome(it) }
     /** Trending, one feed per topic ([HomeMode.categories]). */
     val trending = List(HomeMode.categories.size) { cat -> FeedState(scope, prefetchTop = 2) { InnerTube.trending(cat, it) } }
+    /** The same topics for the chosen region ([Region]). */
+    val regional = List(HomeMode.categories.size) { cat -> FeedState(scope, prefetchTop = 2) { InnerTube.trending(cat, it, regional = true) } }
     val subscriptions = FeedState(scope, prefetchTop = 2) { InnerTube.subscriptionsFeed(it) }
     // YouTube can take a while to list what was just watched, so the first page also carries what this phone played.
     val history = FeedState(scope) { token ->
@@ -530,6 +532,11 @@ class LibraryData(scope: CoroutineScope, context: Context) {
 
     fun playlistFeed(id: String) =
         if (id == "DL") FeedState(scope) { FeedPage(Downloads.sortedVideos(), null) } else FeedState(scope) { InnerTube.playlist(id, it) }
+
+    /** The region changed: everything that came from the old one is read again. */
+    fun regionChanged() {
+        home.reset(); publicHome.reset(); trending.forEach { it.reset() }; regional.forEach { it.reset() }
+    }
 
     fun reset() {
         home.reset(); subscriptions.reset(); history.reset(); watchLater.reset(); liked.reset()

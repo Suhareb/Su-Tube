@@ -146,7 +146,7 @@ fun HomeScreen(
             }
         },
     ) { top ->
-        if (HomeMode.trending) {
+        if (HomeMode.mode != 0) {
             TrendingList(lib, contentPadding.withTop(top), onOpen, scrollToTop, top, shortsCard)
         } else if (signedIn) {
             val home = lib.home
@@ -754,7 +754,7 @@ private fun LazyListScope.historyByDay(
 }
 
 /** A short that came as an ordinary card (up to a minute long, or confirmed by ShortCheck). */
-private fun looksLikeShort(v: VideoItem): Boolean = v.durationSec in 1..60 || ShortCheck.known(v.id) == true
+internal fun looksLikeShort(v: VideoItem): Boolean = v.durationSec in 1..60 || ShortCheck.known(v.id) == true
 
 /**
  * What a history video is, from how it looks (YouTube gives no category): 3 music (a "- Topic" or VEVO channel, or a title

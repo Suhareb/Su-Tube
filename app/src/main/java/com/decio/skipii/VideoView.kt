@@ -1955,15 +1955,15 @@ private fun Scrubber(
 
 
 /** How long before the end the "Up next" card shows. */
-private const val UpNextMs = 8_000L
+private const val UpNextMs = 5_000L
 
 /**
- * In the last seconds of a video, with something queued: "Up next in 5", the video, and Play now / Cancel.
+ * In the last seconds of a video (the final 5, so it never covers more of the ending than that), with something queued or Autoplay next on: "Up next in 5", the video, and Play now / Cancel.
  * Cancel keeps the queue but stops after this video instead of rolling on.
  */
 @Composable
 private fun UpNextCard(state: PlayerState, modifier: Modifier = Modifier) {
-    val next = state.queue.firstOrNull() ?: return
+    val next = state.queue.firstOrNull() ?: state.autoplayCandidate ?: return
     val id = state.current?.id ?: return
     var cancelled by remember(id) { mutableStateOf(false) }
     val remaining = state.durationMs - state.positionMs
@@ -1986,7 +1986,7 @@ private fun UpNextCard(state: PlayerState, modifier: Modifier = Modifier) {
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.ui_play_now), color = c.onPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,
-                    modifier = Modifier.pressable { state.playNextUp() }.clip(CircleShape).background(c.primary).padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.pressable { if (state.queue.isNotEmpty()) state.playNextUp() else state.open(next, expand = false) }.clip(CircleShape).background(c.primary).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text(
                     stringResource(R.string.ui_cancel), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,

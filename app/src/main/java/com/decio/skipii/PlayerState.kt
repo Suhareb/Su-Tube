@@ -456,6 +456,17 @@ class PlayerState(private val scope: CoroutineScope) {
 
     fun cancelUpNext() { stopAfter = current?.id }
 
+    /** What Autoplay next rolls into when nothing is queued: the first of More videos (null when it's off). */
+    val autoplayCandidate: VideoItem?
+        get() = if (!AutoplayNext.on || queue.isNotEmpty() || live) null
+        else details?.related?.firstOrNull { it.id != current?.id && !it.live && it.upcomingAtMs == null && !looksLikeShort(it) }
+
+    private fun autoplayRelated() {
+        val item = autoplayCandidate ?: return
+        if (stopAfter != null && stopAfter == current?.id) { stopAfter = null; return }
+        open(item, expand = false)
+    }
+
     fun removeFromQueue(index: Int) {
         val player = controller ?: return
         player.removeMediaItem(player.currentMediaItemIndex + 1 + index)
@@ -1047,6 +1058,7 @@ class PlayerState(private val scope: CoroutineScope) {
     internal val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             syncFromPlayer()
+            if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && player.playbackState == Player.STATE_ENDED) autoplayRelated()
             if (events.contains(Player.EVENT_TIMELINE_CHANGED) || events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) rebuildQueue()
         }
 

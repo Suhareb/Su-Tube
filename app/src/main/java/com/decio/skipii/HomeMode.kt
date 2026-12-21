@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,15 +42,18 @@ import androidx.compose.ui.unit.sp
  * worldwide, by topic). A long press on the Home button opens [HomeModeSheet] to choose.
  */
 object HomeMode {
-    var trending by mutableStateOf(false)
+    /** 0 My feed, 1 Trending, 2 Region (top videos of the chosen region). */
+    var mode by mutableIntStateOf(0)
         private set
+    val trending: Boolean get() = mode == 1
+    val regional: Boolean get() = mode == 2
     var category by mutableIntStateOf(0)
         private set
 
     /** All, then the topics; each is a search for that topic over the past week, most watched first (InnerTube.trending). */
     val categories = listOf("All", "Gaming", "Music", "Sports", "Podcasts", "Others")
 
-    fun choose(trending: Boolean) { this.trending = trending }
+    fun chooseMode(mode: Int) { this.mode = mode }
     fun choose(category: Int) { this.category = category.coerceIn(0, categories.lastIndex) }
 }
 
@@ -77,8 +81,9 @@ fun HomeModeSheet(onDismiss: () -> Unit, onPicked: () -> Unit) {
                     if (selected) Icon(Icons.Rounded.Check, null, tint = c.onPrimaryContainer, modifier = Modifier.size(22.dp))
                 }
             }
-            Option(Icons.Rounded.Person, "My feed", "Videos picked for you, from your own history.", !HomeMode.trending) { HomeMode.choose(false) }
-            Option(Icons.Rounded.TrendingUp, "Trending", "The most watched videos on YouTube this week, worldwide.", HomeMode.trending) { HomeMode.choose(true) }
+            Option(Icons.Rounded.Person, "My feed", "Videos picked for you, from your own history.", HomeMode.mode == 0) { HomeMode.chooseMode(0) }
+            Option(Icons.Rounded.TrendingUp, "Trending", "The most watched videos on YouTube this week, worldwide.", HomeMode.mode == 1) { HomeMode.chooseMode(1) }
+            Option(Icons.Rounded.Public, "Region", "Top videos in ${Region.label()}. Change it in Settings > Language.", HomeMode.mode == 2) { HomeMode.chooseMode(2) }
         }
     }
 }
@@ -109,12 +114,20 @@ fun TrendingList(
     gridExtra: (@Composable (Modifier) -> Unit)?,
 ) {
     val index = HomeMode.category
-    val feed = lib.trending[index]
-    androidx.compose.runtime.LaunchedEffect(index) { feed.ensureLoaded() }
-    androidx.compose.runtime.key(index) {
+    val feed = if (HomeMode.regional) lib.regional[index] else lib.trending[index]
+    androidx.compose.runtime.LaunchedEffect(index, HomeMode.mode) { feed.ensureLoaded() }
+    androidx.compose.runtime.key(index, HomeMode.mode) {
         FeedList(
             feed, contentPadding, onOpen,
-            header = { item(key = "trendingChips") { TrendingChips() } },
+            header = {
+                if (HomeMode.regional) item(key = "regionNote") {
+                    Text(
+                        "Top videos in ${Region.label()}", Modifier.padding(start = 20.dp, top = 8.dp),
+                        fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                item(key = "trendingChips") { TrendingChips() }
+            },
             scrollToTop = scrollToTop, indicatorTop = indicatorTop, gridExtra = gridExtra, autoplay = true,
         )
     }
