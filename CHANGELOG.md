@@ -18,6 +18,47 @@
 
 # 
 
+# \## v1.27
+
+#
+
+## New features
+
+- **Added haptic feedback.**
+  - **Settings › Haptics** is a new category. It has:
+    - a master switch that overrides everything;
+    - **Light**, **Medium** and **Strong** intensity, which plays a sample when you pick one;
+    - a **Try it** button;
+    - five category switches: **Player**, **Navigation and general**, **Shorts and feed**, **Downloads**, and **Comments and actions**.
+- **Reduce motion switch** in **Settings › Customize › Motion**, saved across restarts. It turns off decorative motion everywhere the app already checks for reduced motion, and Android's animation setting still applies.
+- **Autoplay on Home.**
+  - **What plays:** Once scrolling stops for about a second, the card nearest the middle of the screen plays muted inside the card, for up to 25 seconds. It uses a small separate player at about `360p`, so it doesn't touch the real player.
+  - **When it stops:** It stops when you scroll, open a video, play something in the real player, or leave the app or Home.
+  - **Switch:** **Settings › Playback › Autoplay on Home**. It's on by default. Can turn it off in settings.
+- **Sleep timer.** A clock button sits at the end of the action row, after **Share**. Pick `5`, `10`, `15`, `30`, `45` or `60` minutes, **End of this video**, or turn it off. The button shows the minutes left, or `End`. A timed stop fades the volume over about 3 seconds before pausing, and the end-of-video option pauses right as the video finishes.
+- **Panel blur.** There's a new **Panel blur** slider (`0–40 dp`) under **Customize › Panels**, and it needs Android 12 or newer. Here is what it does and doesn't do:
+  - **What it blurs:** It frosts your background picture, gradient and effects showing through a panel.
+- **My feed / Trending.**
+  - **How to open it:** Long-press the **Home** button for a bottom panel with the three options.
+  - **My feed:** This is the usual recommendations.
+  - **Trending:** It has chips along the top for **All**, **Gaming**, **Music**, **Sports**, **Podcasts** and **Others**. Each chip shows the most-viewed videos of the past week for that topic, read anonymously, so it's the same list for everyone.
+  -  **Region:** It allows you to see trending content outside your region, the region here is independent of the default region in your main feed. 
+  - **Source of the list:** It's built from YouTube search sorted by views this week, not an official Trending page.
+- **Autoplay next switch.**
+  - **Switch:** It sits at the right end of the **More videos** title bar, on both the phone and wide layouts. It's off by default, and once switched on it stays on across videos and restarts until you turn it off.
+  - **When it plays:** When a video ends with nothing queued, it plays the first of **More videos**. It skips Shorts, live streams and upcoming streams.
+  - **Cancel:** The card's **Cancel** button stops it for that one video.
+- **Region setting.**
+  - **Setting:** **Settings › Language › Region** shows `Videos are coming from, and tapping it opens a country list. Automatic follows the phone's mobile network, then the SIM, then the language setting.
+  - **Effect:** The chosen region applies to Home, search and related videos, and changing it refreshes those feeds.
+  - **Language unchanged:** The app's language stays default set language.
+- **Region on the Home long-press.** The long-press panel now has a third option, **Region**, showing top videos in your region with the same topic chips (**All**, **Gaming**, **Music**, **Sports**, **Podcasts**, **Others**). A line above the chips names the region.
+
+## Improvements
+
+- **Added animations** throughout the app.
+- **Up next card:** It now shows only in the last 5 seconds, down from 8, so it covers less of the ending.
+
 # \## v1.26
 
 #
