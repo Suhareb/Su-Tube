@@ -1,6 +1,32 @@
 package com.decio.skipii
 
 import android.content.Context
+import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
+import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import java.io.ByteArrayInputStream
 import android.net.Uri
 import android.view.TextureView
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,6 +62,7 @@ import kotlin.math.abs
  * focus, no notification, and it never runs while the real player is playing or open, the app is in the background,
  * or Home isn't on screen. A Settings switch turns it off.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object HomePreview {
     private var prefs: android.content.SharedPreferences? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -53,6 +80,12 @@ object HomePreview {
     /** Its first frame has been drawn: the card shows the picture instead of the thumbnail. */
     var ready by mutableStateOf(false)
         private set
+    /** Previews start muted, as YouTube's do; the speaker on the preview turns the sound on (and stays on for the next ones). */
+    var muted by mutableStateOf(true)
+        private set
+    /** How far through the preview's video it is (0..1), for the thin bar along the bottom. */
+    var progress by mutableStateOf(0f)
+        private set
     /** The real player is playing or open: no previews. */
     var blocked by mutableStateOf(false)
 
@@ -69,6 +102,24 @@ object HomePreview {
         if (!on) focus(null)
     }
 
+    fun toggleMute() {
+        muted = !muted
+        applySound()
+    }
+
+    private fun applySound() {
+        val p = player ?: return
+        // Sound on takes audio focus like any playback; muted never does.
+        p.setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            !muted,
+        )
+        p.volume = if (muted) 0f else 1f
+    }
+
     /** The feed says which video is in focus now (null: none, or scrolling). Starts it after a settled moment. */
     fun focus(id: String?) {
         if (id == target) return
@@ -79,40 +130,81 @@ object HomePreview {
         job = scope.launch {
             delay(900L)
             if (target != id || !enabled || blocked) return@launch
-            val url = withContext(Dispatchers.IO) {
-                runCatching {
-                    val info = StreamCache.getOrLoad(id)
-                    if (info.streamType != StreamType.VIDEO_STREAM) return@runCatching null
-                    // A small picture is plenty for a card: the muxed stream nearest 360p.
-                    info.videoStreams
-                        .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height in 140..480 }
-                        .minByOrNull { abs(it.height - 360) }
-                        ?.content
-                }.getOrNull()
-            } ?: return@launch
+            val source = withContext(Dispatchers.IO) {
+                runCatching { build(StreamCache.getOrLoad(id)) }
+                    .onFailure { Log.w("Skipii", "home preview $id: ${it.message}") }
+                    .getOrNull()
+            }
+            if (source == null) { Log.i("Skipii", "home preview $id: nothing to play"); return@launch }
             if (target != id || !enabled || blocked) return@launch
-            play(id, url)
+            play(id, source)
             // A taste, not the whole video.
-            delay(25_000L)
+            var waited = 0L
+            while (target == id && waited < 25_000L) {
+                val p = player
+                val d = p?.duration ?: 0L
+                if (p != null && d > 0L) progress = (p.currentPosition.toFloat() / d).coerceIn(0f, 1f)
+                delay(250L)
+                waited += 250L
+            }
             if (target == id) stopPlayback()
         }
     }
 
-    private fun play(id: String, url: String) {
+    /**
+     * What the preview plays: the smallest picture near 360p, with the smallest audio (it is muted, but a tap on the speaker
+     * should have something to turn on). Built the way the real player builds its sources, in ranged chunks; a whole
+     * stream asked for in one go is throttled to a crawl.
+     */
+    private fun build(info: StreamInfo): MediaSource? {
+        val context = appContext ?: return null
+        if (info.streamType != StreamType.VIDEO_STREAM) return null
+        val factory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT))
+        val duration = info.duration
+        fun chunked(stream: Stream): MediaSource? {
+            val itag = stream.itagItem ?: return null
+            if (duration <= 0L) return null
+            return runCatching {
+                val xml = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(stream.content, itag, duration)
+                val manifest = DashManifestParser().parse(Uri.parse(stream.content), ByteArrayInputStream(xml.toByteArray()))
+                DashMediaSource.Factory(factory).createMediaSource(manifest, MediaItem.fromUri(stream.content))
+            }.getOrNull()
+        }
+        fun plain(stream: Stream): MediaSource =
+            ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(Uri.parse(stream.content)))
+        fun usable(s: Stream) = s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+
+        val video = info.videoOnlyStreams.filter { usable(it) && it.height in 140..480 }.minByOrNull { abs(it.height - 360) }
+        val audio = info.audioStreams.filter { usable(it) }.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
+        if (video != null) {
+            val v = chunked(video)
+            val a = audio?.let { chunked(it) }
+            if (v != null) return if (a != null) MergingMediaSource(true, true, v, a) else v
+        }
+        // No separate pictures to use: a combined stream, if YouTube offers one.
+        val muxed = info.videoStreams.filter { usable(it) && it.height in 140..480 }.minByOrNull { abs(it.height - 360) } ?: return null
+        return chunked(muxed) ?: plain(muxed)
+    }
+
+    private fun play(id: String, source: MediaSource) {
         val context = appContext ?: return
         val p = player ?: ExoPlayer.Builder(context).build().also {
-            it.volume = 0f
             it.repeatMode = Player.REPEAT_MODE_ONE
             it.addListener(object : Player.Listener {
                 override fun onRenderedFirstFrame() { ready = true }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    Log.w("Skipii", "home preview failed: ${error.errorCodeName}")
+                    stopPlayback()
+                }
             })
             player = it
         }
+        applySound()
         texture?.let { p.setVideoTextureView(it) }
         showing = id
         ready = false
-        val factory = OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT)
-        p.setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(Uri.parse(url))))
+        progress = 0f
+        p.setMediaSource(source)
         p.prepare()
         p.playWhenReady = true
     }
@@ -120,6 +212,7 @@ object HomePreview {
     private fun stopPlayback() {
         showing = null
         ready = false
+        progress = 0f
         player?.let { it.stop(); it.clearMediaItems() }
     }
 
@@ -145,17 +238,36 @@ object HomePreview {
     }
 }
 
-/** The playing preview, drawn over a card's thumbnail once it has a picture. Nothing is composed unless it is this video's turn. */
+/** The playing preview, drawn over a card's thumbnail once it has a picture, with YouTube's speaker button and a thin progress bar. */
 @Composable
 fun HomePreviewLayer(id: String, modifier: Modifier = Modifier) {
     val mine by androidx.compose.runtime.remember(id) { androidx.compose.runtime.derivedStateOf { HomePreview.showing == id } }
     if (!mine) return
     val alpha by animateFloatAsState(if (HomePreview.ready) 1f else 0f, tween(Motion.StandardMs), label = "previewFade")
-    AndroidView(
-        factory = { context -> TextureView(context).also { HomePreview.attach(it) } },
-        onRelease = { HomePreview.detach(it) },
-        modifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
-    )
+    Box(modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { context -> TextureView(context).also { HomePreview.attach(it) } },
+            onRelease = { HomePreview.detach(it) },
+            modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+        )
+        if (HomePreview.ready) {
+            // The speaker: tap for sound; muted again by tapping it once more.
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .pressable { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI); HomePreview.toggleMute() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (HomePreview.muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                    if (HomePreview.muted) "Turn sound on" else "Mute", tint = Color.White, modifier = Modifier.size(18.dp),
+                )
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxWidth(HomePreview.progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+            }
+        }
+    }
 }
 
 /**
