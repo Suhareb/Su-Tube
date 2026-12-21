@@ -63,6 +63,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         HomePreview.init(this)
         AutoplayNext.init(this)
         Region.init(this)
+        HomeMode.init(this)
         WatchSync.context = this
         AppUpdate.init(this)
         // Objects that hold Compose state are first touched here, on the main thread and outside any composition.

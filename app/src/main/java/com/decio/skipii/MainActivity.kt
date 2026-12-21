@@ -228,7 +228,10 @@ fun SkipiiApp() {
     val search = remember { SearchState(scope) }
     val appContext = LocalContext.current.applicationContext
     val lib = remember { LibraryData(scope, appContext) }
-    SideEffect { Region.onChanged = { lib.regionChanged() } }
+    SideEffect {
+        Region.onChanged = { lib.regionChanged() }
+        HomeMode.onRegionChanged = { lib.regional.forEach { it.reset() } }
+    }
     LaunchedEffect(Account.signedIn) { if (Account.signedIn) lib.warmUp() }
     var signingIn by remember { mutableStateOf(false) }
     // Settings (Settings.kt): a page over the app, from the header avatar. Saveable: picking a language rebuilds the window.

@@ -535,7 +535,7 @@ class LibraryData(scope: CoroutineScope, context: Context) {
 
     /** The region changed: everything that came from the old one is read again. */
     fun regionChanged() {
-        home.reset(); publicHome.reset(); trending.forEach { it.reset() }; regional.forEach { it.reset() }
+        home.reset(); publicHome.reset()
     }
 
     fun reset() {

@@ -518,8 +518,8 @@ object InnerTube {
         else JSONObject()
             .put("query", when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" })
             .put("params", searchParams(date = 3, length = null, sort = 3))
-        // Trending is the one list for everyone (the US edition, YouTube's largest); the regional one is the chosen region's.
-        parseFeed(post("search", body, anonymous = true, gl = if (regional) null else "US"))
+        // Trending is the one list for everyone (the US edition, YouTube's largest); the regional one is the Region view's own country (HomeMode.regionCode), not the app's region.
+        parseFeed(post("search", body, anonymous = true, gl = if (regional) HomeMode.regionCode else "US"))
     }
 
     /**
