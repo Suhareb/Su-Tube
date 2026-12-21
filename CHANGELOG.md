@@ -18,6 +18,17 @@
 
 # 
 
+# \## v1.28
+
+#
+
+## Fixed
+
+- Regional videos not showing up
+- Autoplay not working
+
+Thanks everyone for supporting the app! 😊
+
 # \## v1.27
 
 #
