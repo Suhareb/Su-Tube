@@ -138,7 +138,7 @@ fun TrendingList(
 ) {
     val index = HomeMode.category
     val feed = if (HomeMode.regional) lib.regional[index] else lib.trending[index]
-    androidx.compose.runtime.LaunchedEffect(index, HomeMode.mode) { feed.ensureLoaded() }
+    androidx.compose.runtime.LaunchedEffect(index, HomeMode.mode, HomeMode.regionCode) { feed.ensureLoaded() }
     androidx.compose.runtime.key(index, HomeMode.mode) {
         FeedList(
             feed, contentPadding, onOpen,

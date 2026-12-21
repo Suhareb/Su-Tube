@@ -51,6 +51,9 @@ object Region {
     /** What Automatic resolves to on this phone. */
     val automatic: String get() = auto
 
+    /** The country in English, for search terms (the app reads YouTube's English wording whatever the phone's language). */
+    fun englishName(code: String): String = Locale("", code).getDisplayCountry(Locale.ENGLISH).ifBlank { code }
+
     fun name(code: String): String = Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
 
     /** "Uganda" or "Uganda (automatic)", for Settings and the Home panel. */

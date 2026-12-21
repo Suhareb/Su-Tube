@@ -505,7 +505,9 @@ object InnerTube {
         val root = runCatching { post("browse", JSONObject().put("browseId", "FEwhat_to_watch"), anonymous = true) }.getOrNull()
         val own = root?.let { parseFeed(it) }
         if (own != null && own.videos.isNotEmpty()) return@withContext own.copy(chips = emptyList())
-        val popular = parseFeed(post("search", JSONObject().put("query", "trending").put("params", searchParams(date = 3, length = null, sort = 3)), anonymous = true))
+        // A region picked in Settings: the country's name in the search, as YouTube matches text more than it follows the region.
+        val topic = if (Region.picked != null) "trending ${Region.englishName(Region.code)}" else "trending"
+        val popular = parseFeed(post("search", JSONObject().put("query", topic).put("params", searchParams(date = 3, length = null, sort = 3)), anonymous = true))
         popular.copy(next = popular.next?.let { "s:$it" })
     }
 
@@ -516,7 +518,12 @@ object InnerTube {
     suspend fun trending(category: Int, next: String? = null, regional: Boolean = false): FeedPage = withContext(Dispatchers.IO) {
         val body = if (next != null) JSONObject().put("continuation", next)
         else JSONObject()
-            .put("query", when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" })
+            .put(
+                "query",
+                when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" } +
+                    // The country's name too: results follow the words in the search more than the region sent with it.
+                    if (regional) " ${Region.englishName(HomeMode.regionCode)}" else "",
+            )
             .put("params", searchParams(date = 3, length = null, sort = 3))
         // Trending is the one list for everyone (the US edition, YouTube's largest); the regional one is the Region view's own country (HomeMode.regionCode), not the app's region.
         parseFeed(post("search", body, anonymous = true, gl = if (regional) HomeMode.regionCode else "US"))

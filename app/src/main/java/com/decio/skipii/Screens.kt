@@ -134,7 +134,9 @@ fun HomeScreen(
     shortsCard: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val signedIn = Account.signedIn
-    LaunchedEffect(signedIn) { if (signedIn) lib.home.ensureLoaded() else lib.publicHome.ensureLoaded() }
+    // Your own feed follows the account, not a region: with a region picked in Settings, Home shows that region's popular videos instead.
+    val personal = signedIn && Region.picked == null
+    LaunchedEffect(personal, Region.picked) { if (personal) lib.home.ensureLoaded() else lib.publicHome.ensureLoaded() }
     CollapsingHeaderLayout(
         resetKey = scrollToTop to lib.home.generation,
         header = {
@@ -148,7 +150,7 @@ fun HomeScreen(
     ) { top ->
         if (HomeMode.mode != 0) {
             TrendingList(lib, contentPadding.withTop(top), onOpen, scrollToTop, top, shortsCard)
-        } else if (signedIn) {
+        } else if (personal) {
             val home = lib.home
             FeedList(home, contentPadding.withTop(top), onOpen, filter = { !WatchedFilter.hides(it) }, swipeAway = true, header = {
                 // Always present (empty until YouTube sends chips) so their arrival never shifts the list.
@@ -168,7 +170,7 @@ fun HomeScreen(
         } else {
             // Nobody signed in (or Incognito): public videos, with a note on top about what this is.
             FeedList(lib.publicHome, contentPadding.withTop(top), onOpen, header = {
-                item(key = "publicNote") { PublicNote(onSignIn) }
+                item(key = "publicNote") { PublicNote(onSignIn, regionPicked = signedIn && !Incognito.on) }
             }, scrollToTop = scrollToTop, indicatorTop = top, gridExtra = shortsCard, autoplay = true)
         }
     }
@@ -176,7 +178,7 @@ fun HomeScreen(
 
 /** The line above the public Home: what it is, and the way out of it (sign in, or turn Incognito off). */
 @Composable
-private fun PublicNote(onSignIn: () -> Unit) {
+private fun PublicNote(onSignIn: () -> Unit, regionPicked: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val incognito = Incognito.on
     Row(
@@ -187,11 +189,13 @@ private fun PublicNote(onSignIn: () -> Unit) {
         Icon(if (incognito) Icons.Rounded.VisibilityOff else Icons.Rounded.Public, null, tint = c.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Text(
-            stringResource(if (incognito) R.string.inc_note else R.string.pub_note),
+            if (regionPicked) "Popular videos in ${Region.name(Region.code)}. Your own feed returns when Region is set to Automatic."
+            else stringResource(if (incognito) R.string.inc_note else R.string.pub_note),
             color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        PillButton(stringResource(if (incognito) R.string.inc_turn_off_short else R.string.ui_sign_in), { if (incognito) Incognito.toggle() else onSignIn() })
+        if (regionPicked) PillButton("Automatic", { Region.choose(null) })
+        else PillButton(stringResource(if (incognito) R.string.inc_turn_off_short else R.string.ui_sign_in), { if (incognito) Incognito.toggle() else onSignIn() })
     }
 }
 
