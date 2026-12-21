@@ -18,6 +18,25 @@
 
 # 
 
+# \## v1.26
+
+#
+
+## Fixes
+
+- **Foldables:** The black status strip and the missing Ambient glow only got fixed for the phone layout in update. Tablets and an open foldable still showed black. The glow now reaches down to the bottom of the video on every layout, wherever the video sits. Beside the rail, the status bar takes the glow, or the page colour if Ambient is off. The status icons turn white only over a dark glow. (Thanks @TheVampireRove)
+
+## New features
+
+- **Live streams:** Streams that are on now are no longer filtered out of Home, Subscriptions, search, channels and related videos. Upcoming ones are still left out. Live cards show a red **LIVE** badge where the duration would be.
+- **Playing live:** They play from YouTube's live (`HLS`) feed, starting near the live edge and adapting to your connection on their own.
+- **Controls:** The player shows a red **LIVE** pill instead of `0:00 / 0:00`. The pill dims when you're more than 10 seconds behind live, and tapping it jumps back to live.
+- **Rewind on live streams:** The progress bar is not disabled for live streams, as I said in my last message. It covers the stream's rewind window, so you can scrub and double-tap back through what has already aired. How far back you can go is set by the broadcaster. If a stream has rewinding turned off, the window is short.
+- **Live clock:** It shows the red **LIVE** pill and, when you're behind, how far, for example `−0:42`. Tapping the pill jumps back to live. The "up next" countdown no longer triggers near the live edge.
+- **Upcoming streams and premieres:** They now appear in the feeds with an **UPCOMING** badge. Tapping one doesn't try to play it. It opens a **Not live yet** box with the start date and time and how long to wait (for example `in 3 h 20 min`).
+- **Reminders:** **Remind me** schedules a notification for the start time. Tapping the notification opens the video. It is only as exact as Android's background work, so it can be a few minutes late.
+- **TV and tabletop:** Both show the **LIVE** pill and the "behind live" time. The `−remaining time` text is hidden for live streams.
+
 # \## v1.25
 
 #
