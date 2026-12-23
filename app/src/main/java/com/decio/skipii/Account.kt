@@ -520,7 +520,7 @@ object InnerTube {
         else JSONObject()
             .put(
                 "query",
-                when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; else -> "news" } +
+                when (category) { 0 -> "trending"; 1 -> "gaming"; 2 -> "music"; 3 -> "sports"; 4 -> "podcast"; 5 -> "news"; else -> "entertainment" } +
                     // The country's name too: results follow the words in the search more than the region sent with it.
                     if (regional) " ${Region.englishName(HomeMode.regionCode)}" else "",
             )

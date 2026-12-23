@@ -1038,7 +1038,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             runCatching { InnerTube.setLike(id, next) }
                 .onFailure {
                     if (it is CancellationException) throw it
-                    accountStates[id]?.let { s -> accountStates[id] = s.copy(like = before.like) }
+                    accountStates[id]?.let { s -> if (s.like == next) accountStates[id] = s.copy(like = before.like) }
                     onMessage(str(R.string.shorts_like_failed))
                     Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.SHORTS)
                 }

@@ -62,6 +62,7 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         MotionPrefs.init(this)
         HomePreview.init(this)
         AutoplayNext.init(this)
+        EndScreens.init(this)
         Region.init(this)
         HomeMode.init(this)
         WatchSync.context = this

@@ -404,6 +404,8 @@ fun PlayerScreen(
                 inlineComments(state.comments)
             }
         }
+        // The page the comments panel blurs when it opens (the details, the video's page), see [backdropSource].
+        Box(Modifier.fillMaxSize().backdropSource()) {
         when (layout) {
             PlayerLayout.Phone -> Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(top + StageTopGap))
@@ -445,6 +447,7 @@ fun PlayerScreen(
                     )
                 }
             }
+        }
         }
         // The page's bottom vignette, as on the tabs: the details dissolve behind the player
         // bar instead of running hard into it. Drawn only, never touchable.

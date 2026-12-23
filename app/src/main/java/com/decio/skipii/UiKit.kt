@@ -420,6 +420,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
             .then(if (tv) Modifier.focusRequester(opener) else Modifier)
             .pressable(pressedScale = 0.97f, focusedScale = 1.05f, focusTone = false, onLongClick = { menu(video) }) {
                 if (tv) TvFocusMemory.opener = opener
+                HomePreview.handOff(video.id)
                 onClick()
             }
             .graphicsLayer { shadowElevation = 18.dp.toPx() * lift; this.shape = shape; clip = true; ambientShadowColor = Color.Black; spotShadowColor = Color.Black }

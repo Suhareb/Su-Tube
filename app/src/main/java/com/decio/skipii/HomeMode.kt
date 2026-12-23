@@ -74,7 +74,7 @@ object HomeMode {
     }
 
     /** All, then the topics; each is a search for that topic over the past week, most watched first (InnerTube.trending). */
-    val categories = listOf("All", "Gaming", "Music", "Sports", "Podcasts", "Others")
+    val categories = listOf("All", "Gaming", "Music", "Sports", "Podcasts", "News", "Others")
 
     fun chooseMode(mode: Int) { this.mode = mode }
     fun choose(category: Int) { this.category = category.coerceIn(0, categories.lastIndex) }

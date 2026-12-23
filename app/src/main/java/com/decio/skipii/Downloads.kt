@@ -447,6 +447,14 @@ object Downloads {
                     .header("Range", "bytes=$pos-${pos + CHUNK - 1}").build()
                 Net.client.newCall(request).execute().use { r ->
                     if (!r.isSuccessful) error("The server refused the download (${r.code})")
+                    // A server that ignores Range answers 200 with the whole file. That is fine for the first piece (it is all of
+                    // it), but appended after earlier pieces it would corrupt the file: fail clearly instead.
+                    if (r.code != 206 && pos > 0L) error("The server ignored the range request (${r.code}); the download can't continue safely")
+                    if (r.code == 206) {
+                        val start = r.header("Content-Range")?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
+                        if (start != null && start != pos) error("The server sent the wrong part of the file (from $start, expected $pos)")
+                    }
+                    val before = pos
                     if (total < 0) {
                         total = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
                             ?: r.body!!.contentLength().takeIf { it > 0 } ?: error("Unknown size")
@@ -461,10 +469,15 @@ object Downloads {
                         pos += n
                         onBytes(pos)
                     }
+                    if (pos == before) error("The server sent nothing")
                 }
             }
         }
-        part.renameTo(file)
+        if (file.exists()) file.delete()
+        if (!part.renameTo(file)) {
+            part.delete()
+            error("Couldn't save the finished file")
+        }
         return file.length()
     }
 

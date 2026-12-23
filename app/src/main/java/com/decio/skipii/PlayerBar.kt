@@ -715,7 +715,7 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
                 }
                 if (player.live) LiveTime(player, color = c.onSurfaceVariant)
                 else Text(
-                    "${formatDuration(player.positionMs)} / ${formatDuration(player.durationMs)}",
+                    "${formatDuration(player.positionMs)} / -${formatDuration((player.durationMs - player.positionMs).coerceAtLeast(0L))}",
                     color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
                 if (chapters) {
@@ -886,7 +886,7 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
             // The time on the left, the chapter on the right (Derek: a right thumb scrubbing hid the time).
             if (player.live) LiveTime(player, color = c.onSurfaceVariant)
             else Text(
-                "${formatDuration(shownMs)} / ${formatDuration(player.durationMs)}",
+                "${formatDuration(shownMs)} / -${formatDuration((player.durationMs - shownMs).coerceAtLeast(0L))}",
                 color = c.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
             )
             // How far from now the scrub would jump.

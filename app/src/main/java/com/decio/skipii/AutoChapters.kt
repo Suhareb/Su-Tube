@@ -84,8 +84,36 @@ object AutoChapters {
 
     private val splitter = Regex("[^\\p{L}']+")
 
-    private fun words(text: String): List<String> =
-        text.lowercase().split(splitter).filter { it.length >= 3 && it !in STOP }
+    private fun words(text: String): List<String> {
+        val out = ArrayList<String>()
+        for (token in text.lowercase().split(splitter)) {
+            if (token.isEmpty()) continue
+            if (token.any(::isUnspaced)) {
+                // Chinese, Japanese and Thai are written without spaces: runs of them become two-character pieces
+                // (overlapping), which carry the topic words well enough; anything else in the token stays a word.
+                val run = StringBuilder()
+                val rest = StringBuilder()
+                fun flush() {
+                    if (run.length == 1) out += run.toString()
+                    for (i in 0 until run.length - 1) out += run.substring(i, i + 2)
+                    run.setLength(0)
+                }
+                for (ch in token) {
+                    if (isUnspaced(ch)) { if (rest.isNotEmpty()) { rest.toString().takeIf { it.length >= 3 && it !in STOP }?.let(out::add); rest.setLength(0) }; run.append(ch) }
+                    else { flush(); rest.append(ch) }
+                }
+                flush()
+                rest.toString().takeIf { it.length >= 3 && it !in STOP }?.let(out::add)
+            } else if (token.length >= 3 && token !in STOP) out += token
+        }
+        return out
+    }
+
+    private fun isUnspaced(ch: Char): Boolean {
+        val block = Character.UnicodeBlock.of(ch)
+        return block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A ||
+            block == Character.UnicodeBlock.HIRAGANA || block == Character.UnicodeBlock.KATAKANA || block == Character.UnicodeBlock.THAI
+    }
 
     private val STOP = setOf(
         "the", "and", "that", "this", "with", "for", "you", "your", "are", "was", "were", "have", "has", "had", "not",

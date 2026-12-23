@@ -462,6 +462,8 @@ fun VideoContent(
             )
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).graphicsLayer { alpha = controlsAlpha() })
+        // The creator's end-screen tiles and cards, over the picture, with a button to hide them.
+        EndScreenOverlay(state, Modifier.align(Alignment.Center).fillMaxSize().aspectFit(state.videoAspect))
         // The last seconds, with something queued: what plays next, and a way to stop it.
         UpNextCard(state, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (fullscreen) 56.dp else 12.dp))
         // The Ask pill stays reachable while the controls are hidden.
@@ -605,7 +607,7 @@ fun VideoContent(
                             else {
                                 Text(formatDuration(shownMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text(
-                                    " / " + formatDuration(state.durationMs),
+                                    " / -" + formatDuration((state.durationMs - shownMs).coerceAtLeast(0L)),
                                     color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                                 )
                             }
@@ -767,7 +769,7 @@ fun AudioOnlyStage(
                     } else {
                         Text(formatDuration(scrubPreview ?: state.positionMs), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            " / " + formatDuration(state.durationMs),
+                            " / -" + formatDuration((state.durationMs - (scrubPreview ?: state.positionMs)).coerceAtLeast(0L)),
                             color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
                         )

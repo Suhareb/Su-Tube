@@ -365,7 +365,7 @@ class PlayerState(private val scope: CoroutineScope) {
     private fun startPlayback(item: VideoItem) {
         val player = controller ?: run { pendingStart = item; return }
         // Pick up where this video was left off (ResumeStore; written by the service).
-        replaceCurrent(player, item, positionMs = ResumeStore.startPosition(item.id))
+        replaceCurrent(player, item, positionMs = HomePreview.takeHandOff(item.id) ?: ResumeStore.startPosition(item.id))
         player.play()
         if (pendingQueue.isNotEmpty()) {
             val rest = pendingQueue
@@ -558,7 +558,13 @@ class PlayerState(private val scope: CoroutineScope) {
         Haptics.fire(Haptics.Kind.CONFIRM, Haptics.Category.CONTENT)
         scope.launch {
             runCatching { InnerTube.setLike(id, next) }
-                .onFailure { accountState = before; actionMessage = str(R.string.player_like_failed); Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    // Only undo what this tap did: not on another video, and not over a newer like change.
+                    if (current?.id == id && accountState?.like == next) accountState = accountState?.copy(like = before.like)
+                    actionMessage = str(R.string.player_like_failed)
+                    Haptics.fire(Haptics.Kind.ERROR, Haptics.Category.CONTENT)
+                }
         }
     }
 

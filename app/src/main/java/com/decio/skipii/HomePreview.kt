@@ -39,6 +39,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -72,6 +76,8 @@ object HomePreview {
     private var texture: TextureView? = null
     private var job: Job? = null
     private var target: String? = null
+    /** Set by a seek: the 25 s taste starts over, so someone scrubbing isn't cut off. */
+    private var extend = false
 
     var enabled by mutableStateOf(true)
         private set
@@ -108,6 +114,42 @@ object HomePreview {
         applySound()
     }
 
+    /** Seeks the preview to [fraction] (0..1) of its video. */
+    fun seekFraction(fraction: Float) {
+        val p = player ?: return
+        val d = p.duration
+        if (d <= 0L) return
+        val f = fraction.coerceIn(0f, 1f)
+        p.seekTo((d * f).toLong())
+        progress = f
+        extend = true
+    }
+
+    /** The video and position handed to the real player when its card is opened (see [handOff] and [takeHandOff]). */
+    private var handId: String? = null
+    private var handMs = 0L
+    private var handAt = 0L
+
+    /**
+     * Called as a card is tapped: if its preview is playing, remembers where it is so the player continues from there,
+     * and keeps the sound setting (a preview with sound on keeps its sound: the player starts unmuted anyway).
+     */
+    fun handOff(id: String) {
+        val p = player
+        if (showing == id && ready && p != null) {
+            handId = id
+            handMs = p.currentPosition.coerceAtLeast(0L)
+            handAt = android.os.SystemClock.elapsedRealtime()
+        } else handId = null
+    }
+
+    /** Where the preview of [id] had got to when it was tapped (once, and only for a few seconds); null if none. */
+    fun takeHandOff(id: String): Long? {
+        val ok = handId == id && android.os.SystemClock.elapsedRealtime() - handAt < 20_000L
+        handId = null
+        return if (ok) handMs else null
+    }
+
     private fun applySound() {
         val p = player ?: return
         // Sound on takes audio focus like any playback; muted never does.
@@ -142,6 +184,7 @@ object HomePreview {
             // A taste, not the whole video.
             var waited = 0L
             while (target == id && waited < 25_000L) {
+                if (extend) { extend = false; waited = 0L }
                 val p = player
                 val d = p?.duration ?: 0L
                 if (p != null && d > 0L) progress = (p.currentPosition.toFloat() / d).coerceIn(0f, 1f)
@@ -252,9 +295,29 @@ fun HomePreviewLayer(id: String, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
         )
         if (HomePreview.ready) {
-            // The speaker: tap for sound; muted again by tapping it once more.
+            // Scrub zone: a taller strip than the bar it draws; tap or drag to seek. The card's own tap is left alone elsewhere.
+            var dragging by androidx.compose.runtime.remember { mutableStateOf(false) }
+            var widthPx by androidx.compose.runtime.remember { mutableStateOf(1f) }
+            val thickness by animateFloatAsState(if (dragging) 8f else 3f, tween(Motion.StandardMs), label = "previewBar")
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape)
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(28.dp)
+                    .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                    .pointerInput(Unit) { detectTapGestures { HomePreview.seekFraction(it.x / widthPx) } }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragging = true; HomePreview.seekFraction(it.x / widthPx) },
+                            onDragEnd = { dragging = false },
+                            onDragCancel = { dragging = false },
+                        ) { change, _ -> change.consume(); HomePreview.seekFraction(change.position.x / widthPx) }
+                    },
+            ) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(thickness.dp).background(Color.White.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(HomePreview.progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                }
+            }
+            // The speaker, top right (the duration sits bottom right): tap for sound; again to mute.
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp).clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.6f))
                     .pressable { Haptics.fire(Haptics.Kind.TICK, Haptics.Category.UI); HomePreview.toggleMute() },
                 contentAlignment = Alignment.Center,
@@ -263,9 +326,6 @@ fun HomePreviewLayer(id: String, modifier: Modifier = Modifier) {
                     if (HomePreview.muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
                     if (HomePreview.muted) "Turn sound on" else "Mute", tint = Color.White, modifier = Modifier.size(18.dp),
                 )
-            }
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f))) {
-                Box(Modifier.fillMaxWidth(HomePreview.progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
             }
         }
     }

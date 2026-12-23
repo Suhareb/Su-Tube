@@ -155,7 +155,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         resumeSaver?.saveNow()
-        watchTime?.finish()
+        watchTime?.shutdown()
         live?.release()
         session?.run {
             player.release()
@@ -326,7 +326,15 @@ private class WatchTimeReporter(private val player: ExoPlayer) : Player.Listener
                     Log.w("Skipii", "watch start for $id", it)
                     WatchSync.report("Couldn't reach YouTube: ${it.message ?: it.javaClass.simpleName}", ok = false)
                 }.getOrNull()
-            main.post { if (videoId == id) session = started }
+            main.post {
+                if (videoId == id) session = started
+                else {
+                    // The viewer had already moved on before the start came back: what was watched still gets its closing report.
+                    val left = orphaned.remove(id)
+                    if (started != null && left != null) closeLate(started, left)
+                    maybeShutdown()
+                }
+            }
         }
     }
 
@@ -352,11 +360,49 @@ private class WatchTimeReporter(private val player: ExoPlayer) : Player.Listener
         main.removeCallbacks(tick)
         if (stretchFrom != null && player.currentMediaItem?.mediaId == videoId) endStretch(player.currentPosition)
         stretchFrom = null
+        // The session hasn't come back yet (the viewer moved on first): keep what was watched until it does.
+        val id = videoId
+        if (session == null && id != null && Account.signedIn && !shutDown) {
+            orphaned[id] = Leftover(starts.toList(), ends.toList(), player.currentPosition / 1000.0, (android.os.SystemClock.elapsedRealtime() - startedAt) / 1000.0)
+        }
         send(playing = false, final = true)
         videoId = null
         session = null
         starts.clear(); ends.clear()
         pings = 0
+    }
+
+    /** What was watched of a video whose watch start was still on its way when it was left. */
+    private class Leftover(val starts: List<Double>, val ends: List<Double>, val position: Double, val elapsed: Double)
+    private val orphaned = HashMap<String, Leftover>()
+    @Volatile private var shutDown = false
+
+    private fun closeLate(s: InnerTube.WatchSession, left: Leftover) {
+        if (io.isShutdown) return
+        runCatching {
+            io.execute {
+                runCatching { InnerTube.pingWatchtime(s, left.position, left.starts, left.ends, false, left.elapsed, true) }
+                    .onFailure { Log.w("Skipii", "late watch time for ${s.videoId}", it) }
+                main.post { maybeShutdown() }
+            }
+        }
+    }
+
+    /** Main thread: once the service is ending and no late start is still awaited, the worker stops after its queued pings. */
+    private fun maybeShutdown() {
+        if (shutDown && orphaned.isEmpty() && !io.isShutdown) io.shutdown()
+    }
+
+    /**
+     * The service is ending: sends the closing report, then lets the pending work (including a late start's report)
+     * finish and stops the worker thread, so it doesn't outlive the service.
+     */
+    fun shutdown() {
+        finish()
+        shutDown = true
+        main.removeCallbacks(tick)
+        // ExecutorService.shutdown() lets the queued pings (the closing report) finish first.
+        maybeShutdown()
     }
 
     private fun startStretch() {
@@ -395,12 +441,15 @@ private class WatchTimeReporter(private val player: ExoPlayer) : Player.Listener
         val st = starts.toList()
         val et = ends.toList()
         starts.clear(); ends.clear()
-        io.execute {
-            runCatching { InnerTube.pingWatchtime(s, position, st, et, playing, elapsed, final) }
-                .onFailure {
-                    Log.w("Skipii", "watch time for ${s.videoId}", it)
-                    WatchSync.report("Watch time not accepted: ${it.message ?: it.javaClass.simpleName}", ok = false)
-                }
+        if (io.isShutdown) return
+        runCatching {
+            io.execute {
+                runCatching { InnerTube.pingWatchtime(s, position, st, et, playing, elapsed, final) }
+                    .onFailure {
+                        Log.w("Skipii", "watch time for ${s.videoId}", it)
+                        WatchSync.report("Watch time not accepted: ${it.message ?: it.javaClass.simpleName}", ok = false)
+                    }
+            }
         }
     }
 

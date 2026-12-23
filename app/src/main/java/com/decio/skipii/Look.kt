@@ -601,12 +601,18 @@ fun Modifier.pageBackground(color: Color, section: String = "other", backdrop: B
  * A panel (the comments, the video page): its own colour over the picture / gradient, drawn in the window's place so
  * the picture runs through every panel as one. The colour's see-through amount is the panels' opacity setting.
  */
-fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = composed {
+fun Modifier.panelBackground(color: Color, section: String? = null, liveBackdrop: Boolean = false): Modifier = composed {
     if (!Look.panelsOn) {
         this.background(color)
     } else {
         var origin by remember { mutableStateOf(Offset.Zero) }
         val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+        // A panel that stands over a [backdropSource] asks it to keep a copy of the page while it is open and blurred.
+        val wantsLive = liveBackdrop && Look.cfg.panelBlur > 0 && android.os.Build.VERSION.SDK_INT >= 31
+        DisposableEffect(wantsLive) {
+            if (wantsLive) Backdrop.wanted++
+            onDispose { if (wantsLive) Backdrop.wanted-- }
+        }
         this.onGloballyPositioned { origin = it.positionInWindow() }.drawBehind {
             drawRect(color.copy(alpha = 1f))
             val win = Look.windowSize
@@ -628,7 +634,15 @@ fun Modifier.panelBackground(color: Color, section: String? = null): Modifier = 
             val blurPx = Look.cfg.panelBlur.dp.toPx()
             if (blurPx > 0.5f && android.os.Build.VERSION.SDK_INT >= 31 && size.width > 0f && size.height > 0f) {
                 layer.renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx, blurPx, androidx.compose.ui.graphics.TileMode.Clamp)
-                layer.record { backdrop() }
+                layer.record {
+                    backdrop()
+                    // The live page behind (the details, the video's page) as it is right now, under the same blur.
+                    val source = Backdrop.layer
+                    if (liveBackdrop && source != null && Backdrop.valid) {
+                        val shift = Backdrop.origin - origin
+                        clipRect(0f, 0f, size.width, size.height) { translate(shift.x, shift.y) { drawLayer(source) } }
+                    }
+                }
                 drawLayer(layer)
                 drawRect(color.copy(alpha = color.alpha * Look.cfg.panelOpacity))
             } else {
@@ -876,4 +890,41 @@ fun LookClockDriver() {
         Look.fxSecondary = scheme.secondary
         Look.fxTertiary = scheme.tertiary
     }
+}
+
+
+/**
+ * The page behind a panel, kept as a picture so the panel can blur the real content under it (not only the Look's
+ * background). A [backdropSource] records its content into [layer] while some panel [wanted] it, and the panel draws
+ * that layer, shifted into its own place, under its blur. Only panels that sit above the source in the draw order may
+ * ask for it (a panel inside the source would draw the layer into itself).
+ */
+object Backdrop {
+    var layer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    var origin by mutableStateOf(Offset.Zero)
+    /** The number of open blurred panels that want the live page. */
+    var wanted by mutableStateOf(0)
+    /** The source has drawn at least once since a panel asked (so the layer has something in it). */
+    var valid by mutableStateOf(false)
+}
+
+fun Modifier.backdropSource(): Modifier = composed {
+    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    DisposableEffect(layer) {
+        Backdrop.layer = layer
+        onDispose { if (Backdrop.layer === layer) { Backdrop.layer = null; Backdrop.valid = false } }
+    }
+    this
+        .onGloballyPositioned { Backdrop.origin = it.positionInWindow() }
+        .drawWithContent {
+            if (Backdrop.wanted > 0) {
+                val inner = this
+                layer.record { inner.drawContent() }
+                drawLayer(layer)
+                Backdrop.valid = true
+            } else {
+                Backdrop.valid = false
+                drawContent()
+            }
+        }
 }
