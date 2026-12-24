@@ -5,6 +5,10 @@ An ad-free YouTube player for Android, built in Material 3 Expressive. A fork of
 No ads, no Play Services. Use it signed out, or sign in with Google to get your own recommendations,
 subscriptions, history and playlists, with likes, subscribes and watch history syncing back.
 
+| Home & Mini-player | Video Player & Controls | Shorts | Library |
+|---|---|---|---|
+| ![Home & Mini-player](docs/screens/Screenshot_20261207-073124~2.jpg) | ![Video Player & Controls](docs/screens/Screenshot_20261207-073414~2.jpg) | ![Shorts](docs/screens/Screenshot_20261207-073457~2.jpg) | ![Library](docs/screens/Screenshot_20261207-073512~3.jpg) |
+
 ## Download
 
 **[Get the latest Su Tube APK](https://github.com/Suhareb/Su-Tube/releases/latest)**: open the newest
