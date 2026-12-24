@@ -205,7 +205,14 @@ class PlayerState(private val scope: CoroutineScope) {
      * chapter list like any others. They give way if YouTube's or the creator's turn up.
      */
     private fun makeChapters(d: VideoDetails) {
-        val track = captions.translationSource ?: d.captions.firstOrNull() ?: return
+        // The language the video is spoken in: its auto-generated track's, else the creator's only / English track. Never an
+        // arbitrary first track (that was sometimes Arabic, and the chapters came out in it).
+        val spoken = d.captions.firstOrNull { it.auto }?.base
+        val track = (if (spoken != null) d.captions.firstOrNull { !it.auto && it.base == spoken } else null)
+            ?: d.captions.firstOrNull { it.auto }
+            ?: d.captions.singleOrNull()
+            ?: d.captions.firstOrNull { it.base == "en" }
+            ?: return
         scope.launch {
             val chapters = runCatching {
                 val cues = CaptionFiles.load(track)
@@ -267,6 +274,7 @@ class PlayerState(private val scope: CoroutineScope) {
 
     private fun show(item: VideoItem, startPlayback: Boolean) {
         openedAt = android.os.SystemClock.elapsedRealtime()
+        if (loop) { loop = false; controller?.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF }
         TvSessions.onShow(item.id)
         Log.i("SkipiiTime", "open ${item.id}")
         if (startPlayback) Net.prewarmMediaConnection()
@@ -455,6 +463,16 @@ class PlayerState(private val scope: CoroutineScope) {
     private var lastItemId: String? = null
 
     fun cancelUpNext() { stopAfter = current?.id }
+
+    /** Repeats the open video until switched off; opening another video switches it off (as on YouTube). */
+    var loop by mutableStateOf(false)
+        private set
+
+    fun toggleLoop() {
+        loop = !loop
+        controller?.repeatMode = if (loop) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
+        Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER)
+    }
 
     /** What Autoplay next rolls into when nothing is queued: the first of More videos (null when it's off). */
     val autoplayCandidate: VideoItem?
@@ -730,13 +748,34 @@ class PlayerState(private val scope: CoroutineScope) {
         details = details?.copy(audioTrackId = AudioTracks.resolve(info))
     }
 
+    /** Tries made by themselves for a video YouTube refused (its bot check, a refused stream), before the error shows. */
+    private val autoTries = HashMap<String, Int>()
+    private var autoJob: kotlinx.coroutines.Job? = null
+
+    /** After a refusal: waits a little and opens the video again with fresh links, twice, quietly; false when those are used up. */
+    private fun scheduleAutoRetry(): Boolean {
+        val item = current ?: return false
+        val n = autoTries[item.id] ?: 0
+        val delays = longArrayOf(5_000L, 15_000L)
+        if (n >= delays.size) return false
+        autoTries[item.id] = n + 1
+        autoJob?.cancel()
+        isBuffering = true
+        autoJob = scope.launch {
+            kotlinx.coroutines.delay(delays[n])
+            if (current?.id == item.id && error == null) { StreamCache.invalidate(item.id); current = null; open(item, expand = false) }
+        }
+        return true
+    }
+
     private fun fail(t: Throwable) {
+        if (t is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException && scheduleAutoRetry()) return
         error = YouTube.friendlyError(t)
         botCheck = t is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
     }
 
     /** Fresh links too: the cached ones may be exactly what YouTube refused. */
-    fun retry() = current?.let { item -> StreamCache.invalidate(item.id); current = null; open(item) }
+    fun retry() = current?.let { item -> autoTries.remove(item.id); StreamCache.invalidate(item.id); current = null; open(item) }
 
     /**
      * The video in YouTube's own app (or the browser), from where it stopped: the way out when
@@ -878,22 +917,34 @@ class PlayerState(private val scope: CoroutineScope) {
 
     fun toggleRememberSpeed() = PlaybackSpeed.setRemember(!PlaybackSpeed.remember, speed)
 
-    /** A pinch in fullscreen, for one video: its id and whether it fills the screen. */
-    private var zoomFor by mutableStateOf<Pair<String, Boolean>?>(null)
+    /** How the picture sits in the fullscreen screen, for one video: its id and the mode (a pinch or the aspect button). */
+    private var aspectFor by mutableStateOf<Pair<String, AspectMode>?>(null)
 
-    /** Whether the current video fills the screen in fullscreen: its own pinch, else [FullscreenZoom.fill]. */
-    val zoomedToFill: Boolean
-        get() = zoomFor?.takeIf { it.first == current?.id }?.second ?: FullscreenZoom.fill
+    /** The current video's mode: its own choice, else [FullscreenZoom.fill] (Zoom) or Original. */
+    val aspectMode: AspectMode
+        get() = aspectFor?.takeIf { it.first == current?.id }?.second ?: if (FullscreenZoom.fill) AspectMode.Zoom else AspectMode.Original
+
+    fun setAspectMode(mode: AspectMode) {
+        aspectFor = current?.id?.let { it to mode }
+    }
+
+    /** The aspect button: Original, Fit, Zoom, Fill, and round again. */
+    fun cycleAspect(): AspectMode {
+        val next = AspectMode.entries[(aspectMode.ordinal + 1) % AspectMode.entries.size]
+        setAspectMode(next)
+        return next
+    }
+
+    /** Whether the picture is zoomed to cover the screen (the pinch's two states). */
+    val zoomedToFill: Boolean get() = aspectMode == AspectMode.Zoom
 
     /** A pinch out ([fill]) or in: for this video only; the next one starts from the setting again. */
-    fun setZoomedToFill(fill: Boolean) {
-        zoomFor = current?.id?.let { it to fill }
-    }
+    fun setZoomedToFill(fill: Boolean) = setAspectMode(if (fill) AspectMode.Zoom else AspectMode.Original)
 
     /** The setting changed: it wins over a pinch made before, the playing video's too. */
     fun setZoomFillSetting(on: Boolean) {
         FullscreenZoom.set(on)
-        zoomFor = null
+        aspectFor = null
     }
 
     /** A finger is held on the video's right side (GitHub #11/#26/#32/#36): playing at [PlaybackSpeed.HOLD]. */
@@ -1089,6 +1140,7 @@ class PlayerState(private val scope: CoroutineScope) {
             Log.i("SkipiiTime", "first frame +${android.os.SystemClock.elapsedRealtime() - openedAt}ms")
             firstFrameRendered = true
             videoStale = false
+            current?.id?.let { autoTries.remove(it) }
         }
 
         override fun onPlayerError(e: PlaybackException) {
@@ -1096,6 +1148,8 @@ class PlayerState(private val scope: CoroutineScope) {
             Log.w(TAG, "playback error ${e.errorCodeName}${status?.let { " (HTTP $it)" } ?: ""} for ${current?.id}", e)
             // A refused or expired stream URL: the service is fetching fresh links (StreamRecoverer).
             if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && StreamRecovery.recovering == current?.id) return
+            // Refused after the service's own second try: two more quiet tries before the error shows.
+            if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && scheduleAutoRetry()) return
             botCheck = false
             error = when (e.errorCode) {
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -1178,3 +1232,11 @@ enum class PlayerSheet { Quality, Speed, Comments, Queue, Captions, Transcript, 
 val PlayerSheet?.isPanel: Boolean get() = this == PlayerSheet.Comments || this == PlayerSheet.Transcript
 
 private const val TAG = "Skipii"
+
+
+/**
+ * Fullscreen's picture modes, one per press of the aspect button: [Original] the video's own shape with bars where it doesn't fit;
+ * [Fit] a gentle enlarge that trims at most a few percent of the edges to shrink the bars; [Zoom] covers the whole screen
+ * (the overflow is cropped); [Fill] stretches the picture to the screen's shape (nothing cropped, but distorted).
+ */
+enum class AspectMode(val label: String) { Original("Original"), Fit("Fit"), Zoom("Zoom"), Fill("Fill") }

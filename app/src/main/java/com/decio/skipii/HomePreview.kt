@@ -219,7 +219,9 @@ object HomePreview {
         fun usable(s: Stream) = s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
 
         val video = info.videoOnlyStreams.filter { usable(it) && it.height in 140..480 }.minByOrNull { abs(it.height - 360) }
-        val audio = info.audioStreams.filter { usable(it) }.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
+        // The video's own audio: never a dub or description track (the smallest one was sometimes a dub, in Arabic).
+        val own = info.audioStreams.filter { usable(it) && (it.audioTrackType == null || it.audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL) }
+        val audio = own.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
         if (video != null) {
             val v = chunked(video)
             val a = audio?.let { chunked(it) }

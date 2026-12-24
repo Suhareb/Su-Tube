@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Bookmark
@@ -785,6 +787,15 @@ private fun PlayerActions(state: PlayerState) {
                 }
             }
         }
+        // Repeats this video until switched off.
+        ActionPill(
+            icon = if (state.loop) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            label = null,
+            active = state.loop,
+            flourish = null,
+            shape = RoundedCornerShape(22.dp),
+            description = "Loop",
+        ) { state.toggleLoop() }
         // YouTube's Mix for this video, lined up to play on and on (good for music).
         ActionPill(
             icon = Icons.Rounded.LiveTv,

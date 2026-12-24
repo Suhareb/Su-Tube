@@ -240,7 +240,26 @@ fun VideoContent(
     // The picture's own motion is the feedback (Derek picked "Rubber band", 2026-11-02): a pinch drives it 1:1
     // under the fingers, past either end it stretches on with resistance ([stretched]), and let go it springs
     // to the side the pinch went with one bounce past it (below 0 = a moment smaller than the whole picture).
-    val zoomTarget = if (fullscreen && state.zoomedToFill) 1f else 0f
+    var stage by remember { mutableStateOf(IntSize.Zero) }
+    val aspectMode = if (fullscreen) state.aspectMode else AspectMode.Original
+    val zoomTarget = when (aspectMode) {
+        AspectMode.Zoom -> 1f
+        // Fit: grow the picture until about 8% of its edges would be trimmed, never more than a full cover.
+        AspectMode.Fit -> {
+            val fillAll = fillScale(stage.width.toFloat(), stage.height.toFloat(), state.videoAspect)
+            if (fillAll > 1.005f) ((1f / 0.92f - 1f) / (fillAll - 1f)).coerceIn(0f, 1f) else 0f
+        }
+        else -> 0f
+    }
+    val stretchTarget = if (aspectMode == AspectMode.Fill) 1f else 0f
+    val stretch = remember { Animatable(stretchTarget, visibilityThreshold = 0.0005f) }
+    LaunchedEffect(stretchTarget) {
+        if (reduced) stretch.snapTo(stretchTarget)
+        else stretch.animateTo(stretchTarget, spring(dampingRatio = 0.8f, stiffness = 380f, visibilityThreshold = 0.0005f))
+    }
+    // The mode's name, shown for a moment after the aspect button.
+    var aspectNote by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(aspectNote) { if (aspectNote != null) { delay(1100L); aspectNote = null } }
     val zoom = remember { Animatable(zoomTarget, visibilityThreshold = 0.0005f) }
     var pinching by remember { mutableStateOf(false) }
     // How fast the pinch was moving the zoom as it let go, so the spring carries on from it.
@@ -251,7 +270,6 @@ fun VideoContent(
         if (reduced) zoom.snapTo(zoomTarget)
         else zoom.animateTo(zoomTarget, spring(dampingRatio = 0.5f, stiffness = 380f, visibilityThreshold = 0.0005f), initialVelocity = velocity)
     }
-    var stage by remember { mutableStateOf(IntSize.Zero) }
     val zoomScope = rememberCoroutineScope()
     val pip = LocalPictureInPicture.current
     val view = LocalView.current
@@ -387,8 +405,20 @@ fun VideoContent(
                     .fillMaxSize()
                     .graphicsLayer {
                         val s = 1f + (fillScale(stage.width.toFloat(), stage.height.toFloat(), state.videoAspect) - 1f) * zoom.value
-                        scaleX = s
-                        scaleY = s
+                        val st = stretch.value
+                        if (st > 0f && stage.width > 0 && stage.height > 0) {
+                            // Fill: the picture's own box (the video's shape, fitted) stretched to the whole stage.
+                            val sw = stage.width.toFloat()
+                            val sh = stage.height.toFloat()
+                            val byHeight = sw / sh > state.videoAspect
+                            val boxW = if (byHeight) sh * state.videoAspect else sw
+                            val boxH = if (byHeight) sh else sw / state.videoAspect
+                            scaleX = s + (sw / boxW - s) * st
+                            scaleY = s + (sh / boxH - s) * st
+                        } else {
+                            scaleX = s
+                            scaleY = s
+                        }
                     }
                     .clipToBounds(),
             ) {
@@ -462,6 +492,12 @@ fun VideoContent(
             )
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).graphicsLayer { alpha = controlsAlpha() })
+        aspectNote?.let { note ->
+            Text(
+                note, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         // The creator's end-screen tiles and cards, over the picture, with a button to hide them.
         EndScreenOverlay(state, Modifier.align(Alignment.Center).fillMaxSize().aspectFit(state.videoAspect))
         // The last seconds, with something queued: what plays next, and a way to stop it.
@@ -624,6 +660,11 @@ fun VideoContent(
                         if (state.queue.isNotEmpty()) {
                             OverlayTile(stringResource(R.string.video_next), enabled, 34.dp, onClick = { touched(); state.playNextUp() }) { ink ->
                                 Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        if (fullscreen) {
+                            OverlayTile("Aspect ratio", enabled, 34.dp, onClick = { touched(); Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER); aspectNote = state.cycleAspect().label }) { ink ->
+                                AspectIcon(ink, Modifier.size(21.dp))
                             }
                         }
                         OverlayTile(stringResource(if (fullscreen) R.string.video_exit_fullscreen else R.string.video_fullscreen), enabled, 34.dp, onClick = onToggleFullscreen) { ink ->
@@ -1996,5 +2037,25 @@ private fun UpNextCard(state: PlayerState, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+
+/** The aspect button's icon: a screen (rounded rectangle) with a corner line inside at its top right and bottom left. */
+@Composable
+private fun AspectIcon(tint: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.9.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val left = w * 0.06f; val right = w * 0.94f; val top = h * 0.18f; val bottom = h * 0.82f
+        drawRoundRect(tint, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), androidx.compose.ui.geometry.CornerRadius(w * 0.1f), style = stroke)
+        val arm = w * 0.2f
+        val inset = w * 0.2f
+        // Top right: a line along the top edge and one down the right edge, inside the screen.
+        val tr = androidx.compose.ui.graphics.Path().apply { moveTo(right - inset - arm, top + inset * 0.6f); lineTo(right - inset, top + inset * 0.6f); lineTo(right - inset, top + inset * 0.6f + arm) }
+        val bl = androidx.compose.ui.graphics.Path().apply { moveTo(left + inset + arm, bottom - inset * 0.6f); lineTo(left + inset, bottom - inset * 0.6f); lineTo(left + inset, bottom - inset * 0.6f - arm) }
+        drawPath(tr, tint, style = stroke)
+        drawPath(bl, tint, style = stroke)
     }
 }

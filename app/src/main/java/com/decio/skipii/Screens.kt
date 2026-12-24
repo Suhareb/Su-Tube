@@ -103,6 +103,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -1332,6 +1333,15 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
         state.submit()
     }
     var focused by remember { mutableStateOf(false) }
+    // Opening Search (or tapping its tab again) with nothing searched yet: the keyboard opens, ready to type.
+    val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val isTv = LocalWindowLayout.current.tv
+    LaunchedEffect(scrollToTop) {
+        if (!isTv && state.submitted.isEmpty()) {
+            kotlinx.coroutines.delay(250L)
+            runCatching { fieldFocus.requestFocus(); keyboard?.show() }
+        }
+    }
     // On a TV the remote lands on the first result once they're in (else it would fall back to the rail).
     val tv = LocalWindowLayout.current.tv
     val firstResult = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -1374,7 +1384,7 @@ fun SearchScreen(state: SearchState, contentPadding: PaddingValues, onOpen: (Vid
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() }, onDone = { submit() }),
                             // Hardware Enter doesn't go through the IME action; treat it the same.
-                            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e ->
+                            modifier = Modifier.fillMaxWidth().focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e ->
                                 if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
                                     if (e.type == KeyEventType.KeyDown) submit()
                                     true
