@@ -12,8 +12,8 @@ android {
         applicationId = "com.sutube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 118
-        versionName = "1.18"
+        versionCode = 131
+        versionName = "1.31"
     }
 
     signingConfigs {
