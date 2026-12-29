@@ -635,7 +635,11 @@ internal class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory
         }
         val picked = StreamSelection.pick(info)
         // Auto: every quality as one adaptive set. A chosen quality stays pinned below.
-        if (QualityPreference.height == null && picked.audio != null) {
+        // A chosen quality that is one of the ladder's rungs plays from the same adaptive set, pinned by the player's track
+        // constraints (PlayerState.applyQualityPin): a move of one rung then needs no new source, the buffer carries on.
+        val chosenHeight = QualityPreference.height
+        val inLadder = chosenHeight == null || StreamSelection.autoLadder(info).any { it.height == chosenHeight }
+        if (inLadder && picked.audio != null) {
             val adaptive = adaptiveVideo(info, mediaItem)
             if (adaptive != null) {
                 Log.i("Skipii", "media source ${mediaItem.mediaId}: adaptive video ${StreamSelection.autoLadder(info).joinToString("/") { "${it.height}" }}p + audio itag ${picked.audio.itag}")

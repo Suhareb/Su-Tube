@@ -373,7 +373,7 @@ class PlayerState(private val scope: CoroutineScope) {
     private fun startPlayback(item: VideoItem) {
         val player = controller ?: run { pendingStart = item; return }
         // Pick up where this video was left off (ResumeStore; written by the service).
-        replaceCurrent(player, item, positionMs = HomePreview.takeHandOff(item.id) ?: ResumeStore.startPosition(item.id))
+        replaceCurrent(player, item, positionMs = HomePreview.takeHandOff(item.id) ?: RemoteProgress.startFor(item, ResumeStore.startPosition(item.id)))
         player.play()
         if (pendingQueue.isNotEmpty()) {
             val rest = pendingQueue
@@ -388,6 +388,7 @@ class PlayerState(private val scope: CoroutineScope) {
      * same id would keep the old media source, so a quality change wouldn't apply.)
      */
     private fun replaceCurrent(player: MediaController, item: VideoItem, positionMs: Long) {
+        applyQualityPin(player)
         if (player.mediaItemCount == 0) {
             player.setMediaItem(mediaItemFor(item), positionMs)
         } else {
@@ -721,15 +722,56 @@ class PlayerState(private val scope: CoroutineScope) {
      * info at the same position, keeping play/pause as it was.
      */
     fun setQuality(height: Int?) {
+        val before = QualityPreference.height
         QualityPreference.set(height)
         val player = controller ?: return
         val item = details?.item ?: current ?: return
+        if (switchesSeamlessly(player, item, before, height)) {
+            // One rung up or down (or back to Auto): the adaptive source stays, only the pin moves. What is buffered keeps
+            // playing and the new quality arrives with the next segments, so playback never stops.
+            applyQualityPin(player)
+            details = details?.copy(quality = (height ?: decodedHeight)?.let { "${it}p" })
+            return
+        }
         val position = player.currentPosition
         val playWhenReady = player.playWhenReady
         replaceCurrent(player, item, position)
         player.playWhenReady = playWhenReady
         val info = StreamCache.get(item.id) ?: return
         details = details?.copy(quality = StreamSelection.pick(info).playedHeight?.let { "${it}p" })
+    }
+
+    /** Pins the adaptive video set to the chosen height (or frees it for Auto) with the player's video size limits. */
+    private fun applyQualityPin(player: MediaController) {
+        val h = QualityPreference.height
+        val params = player.trackSelectionParameters.buildUpon().apply {
+            if (h == null) {
+                setMinVideoSize(0, 0)
+                setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+            } else {
+                setMinVideoSize(0, h)
+                setMaxVideoSize(Int.MAX_VALUE, h)
+            }
+        }.build()
+        if (params != player.trackSelectionParameters) player.trackSelectionParameters = params
+    }
+
+    /**
+     * Whether a change from [before] to [after] can be made on the playing adaptive source: it must really hold several
+     * qualities, and the new one must be at most one rung of the ladder from what is on screen (Auto always can).
+     * Further jumps rebuild the source, so playback waits for the new quality.
+     */
+    private fun switchesSeamlessly(player: MediaController, item: VideoItem, before: Int?, after: Int?): Boolean {
+        val info = StreamCache.get(item.id) ?: return false
+        val ladder = StreamSelection.autoLadder(info).map { it.height }
+        if (ladder.size < 2 || (before != null && before !in ladder)) return false
+        val formats = player.currentTracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }.sumOf { it.length }
+        if (formats < 2) return false
+        if (after == null) return true
+        if (after !in ladder) return false
+        val shown = decodedHeight ?: return false
+        val from = ladder.indices.minByOrNull { kotlin.math.abs(ladder[it] - shown) } ?: return false
+        return kotlin.math.abs(ladder.indexOf(after) - from) <= 1
     }
 
     /**

@@ -1054,6 +1054,8 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(pb, "background_play", str(R.string.settings_background_play_title), listOf(str(R.string.settings_background_play_line), "background", "screen off", "pause")))
     add(Entry(pb, "comment_copy", str(R.string.settings_comment_copy_title), listOf(str(R.string.settings_comment_copy_line), "copy", "clipboard", "comments")))
     add(Entry(pb, "comment_timed_preview", str(R.string.settings_comment_timed_title), listOf(str(R.string.settings_comment_timed_line), "timestamp", "timed", "comments")))
+    add(Entry(pb, "search_sync", "Sync search history", listOf("search", "history", "account", "youtube", "sync")))
+    add(Entry(pb, "comment_gifs", "Show GIFs in comments", listOf("gif", "giphy", "tenor", "animated", "comments")))
     add(Entry(pb, "comment_search", str(R.string.settings_comment_search_title), listOf(str(R.string.settings_comment_search_line), "search", "comments")))
     add(Entry(pb, "live", str(R.string.settings_live_title), listOf(str(R.string.settings_live_line), str(R.string.settings_live_words))))
     val cc = SettingsPage.Captions
@@ -1504,8 +1506,22 @@ private fun PlaybackPage(player: PlayerState) {
     }
     // Comments: copying with a long press, and the search button in the comments sheet.
     Spacer(Modifier.height(14.dp))
-    Joined(3) { i, shape ->
-        if (i == 2) SwitchSetting(
+    Joined(5) { i, shape ->
+        if (i == 4) SwitchSetting(
+            "search_sync", shape,
+            "Sync search history",
+            "Signed in: searches also go to your YouTube history, and its recent searches show here",
+            SearchHistory.sync,
+            icon = Icons.Rounded.Search,
+        ) { SearchHistory.chooseSync(it) }
+        else if (i == 3) SwitchSetting(
+            "comment_gifs", shape,
+            "Show GIFs in comments",
+            "Plays the GIF a comment links to, under its words",
+            CommentPrefs.gifs,
+            icon = Icons.Rounded.PlayArrow,
+        ) { CommentPrefs.chooseGifs(it) }
+        else if (i == 2) SwitchSetting(
             "comment_timed_preview", shape,
             stringResource(R.string.settings_comment_timed_title),
             stringResource(R.string.settings_comment_timed_line),

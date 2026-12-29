@@ -988,12 +988,16 @@ private fun CommentRow(
             // Translated into the chosen language (the translate button in the header), else as written.
             LaunchedEffect(comment.id, CommentTranslation.target) { if (CommentTranslation.enabled) CommentTranslation.request(comment) }
             val shownText = CommentTranslation.textFor(comment) ?: comment.text
-            val body = remember(shownText, c.primary) { linkedComment(shownText, c.primary, context, seek) }
-            Text(
+            // A GIF comment (its picture's link in the words): the link comes out of the words, the picture goes under them.
+            val gif = remember(comment.text, CommentPrefs.gifs) { if (CommentPrefs.gifs) GifLinks.find(comment.text) else null }
+            val words = if (gif != null) shownText.replace(gif.raw, "").trim() else shownText
+            val body = remember(words, c.primary) { linkedComment(words, c.primary, context, seek) }
+            if (words.isNotBlank() || gif == null) Text(
                 body, fontSize = 14.sp, lineHeight = 20.sp,
                 maxLines = if (compact) 3 else Int.MAX_VALUE,
                 overflow = if (compact) TextOverflow.Ellipsis else TextOverflow.Clip,
             )
+            if (gif != null && !compact) CommentGif(gif)
             TranslatedNote(comment)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1279,6 +1283,14 @@ object CommentPrefs {
     /** The card under the video shows a comment with a timestamp when there is one (on to begin with). */
     var timedPreview by mutableStateOf(true)
         private set
+    /** GIFs in comments are shown (on to begin with). */
+    var gifs by mutableStateOf(true)
+        private set
+
+    fun chooseGifs(on: Boolean) {
+        gifs = on
+        prefs?.edit()?.putBoolean("comment_gifs", on)?.apply()
+    }
 
     fun chooseTimedPreview(on: Boolean) {
         timedPreview = on
@@ -1290,6 +1302,7 @@ object CommentPrefs {
         copyOnLongPress = p.getBoolean("comment_copy", true)
         search = p.getBoolean("comment_search", true)
         timedPreview = p.getBoolean("comment_timed_preview", true)
+        gifs = p.getBoolean("comment_gifs", true)
     }
 
     fun chooseCopy(on: Boolean) {

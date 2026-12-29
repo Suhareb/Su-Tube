@@ -182,6 +182,11 @@ class MainActivity : ComponentActivity() {
         // Coming back to the app: look for new videos at once, and set anything that failed to load going again.
         NewVideos.checkNow(applicationContext)
         FeedRetry.connectionBack()
+        // The account's own side: where videos were left off on other devices, and its recent searches.
+        kotlin.concurrent.thread(name = "account-sync") {
+            RemoteProgress.refresh()
+            SearchHistory.pullFromAccount()
+        }
     }
 
     override fun onResume() {

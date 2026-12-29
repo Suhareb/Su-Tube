@@ -243,19 +243,20 @@ val LocalVideoMenu = staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
  */
 internal fun sharperThumbnail(url: String?): String? {
     if (url == null) return null
-    val plain = Regex("^(https://i\\.ytimg\\.com/vi/[A-Za-z0-9_-]{11}/)(default|mqdefault|hqdefault|sddefault)\\.jpg$").find(url) ?: return url
+    // A signed address (?sqp=…) is bound to its own picture: the plain 1280-wide path is asked for without it.
+    val plain = Regex("^(https://i\\.ytimg\\.com/vi/[A-Za-z0-9_-]{11}/)(default|mqdefault|hqdefault|sddefault)\\.jpg(\\?.*)?$").find(url) ?: return url
     return plain.groupValues[1] + "hq720.jpg"
 }
 
 @Composable
 fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22) {
-    // Tablets, open foldables and TVs draw a picture far bigger than a phone does: they ask for the larger still.
-    val layout = LocalWindowLayout.current
+    // Every screen gets the 1280-wide still (a phone's card is about 1000 px across, the small ones are 480 px, and the
+    // small ones also carry black bars): the original address is the fallback for videos that have no larger one.
     var sharpFailed by remember(url) { mutableStateOf(false) }
-    val shown = if ((layout.wide || layout.tv) && !sharpFailed) sharperThumbnail(url) else url
+    val shown = if (!sharpFailed) sharperThumbnail(url) else url
     AsyncImage(
         model = shown,
-        onError = { if (shown != url) sharpFailed = true },
+        onError = { if (!sharpFailed && shown != url) sharpFailed = true },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier
