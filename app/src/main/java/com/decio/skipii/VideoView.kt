@@ -562,6 +562,7 @@ fun VideoContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        if (FullscreenSwipes.battery) BatteryChip()
                     } else {
                         Spacer(Modifier.weight(1f))
                         // Audio only has no fullscreen, so it's offered in portrait only.
@@ -1172,6 +1173,12 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     // and up to bring in the recommendations (a row of videos along the bottom).
     val sliders = rememberFullscreenSliders()
     var recommendations by remember { mutableStateOf(false) }
+    // A sideways drag on the video seeks: how far it has gone, shown until it is let go.
+    var seekDrag by remember { mutableStateOf<Float?>(null) }
+    val seekSpan = state.durationMs.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET }
+        ?.let { (it / 4).coerceIn(60_000L, 600_000L).coerceAtMost(it) } ?: 0L
+    val canSeek = !state.live && seekSpan > 0L
+    fun seekTarget(share: Float) = (state.positionMs + (share * seekSpan).toLong()).coerceIn(0L, state.durationMs)
     // Screen lock: the video ignores touches (nothing seeks or swipes by accident) until the unlock button is held.
     var locked by remember { mutableStateOf(false) }
     BackHandler(enabled = locked) { locked = false }
@@ -1191,6 +1198,12 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                     onPull = { drag = it },
                     onSwipeDown = { if (recommendations) recommendations = false else onExit() },
                     onSwipeUp = { if (hasRecommendations) recommendations = true },
+                    onSeek = if (canSeek) ({ share: Float -> seekDrag = share }) else null,
+                    onSeekEnd = { done ->
+                        val share = seekDrag
+                        seekDrag = null
+                        if (done && share != null) { state.seekTo(seekTarget(share)); Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER) }
+                    },
                 )
                 .graphicsLayer {
                     // A little give while dragging, so the gesture is visibly being heard.
@@ -1198,6 +1211,20 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                 },
         )
         SliderLevel(sliders)
+        seekDrag?.let { share ->
+            val delta = (share * seekSpan).toLong()
+            val target = seekTarget(share)
+            Column(
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    (if (target >= state.positionMs) "+" else "−") + formatDuration(kotlin.math.abs(target - state.positionMs)),
+                    color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
+                )
+                Text(formatDuration(target) + " / " + formatDuration(state.durationMs), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         RecommendationsRow(state, open = recommendations && hasRecommendations, onClose = { recommendations = false })
         if (locked) ScreenLockOverlay(onUnlock = { locked = false })
     }

@@ -208,17 +208,29 @@ class PlayerState(private val scope: CoroutineScope) {
         // The language the video is spoken in: its auto-generated track's, else the creator's only / English track. Never an
         // arbitrary first track (that was sometimes Arabic, and the chapters came out in it).
         val spoken = d.captions.firstOrNull { it.auto }?.base
-        val track = (if (spoken != null) d.captions.firstOrNull { !it.auto && it.base == spoken } else null)
-            ?: d.captions.firstOrNull { it.auto }
-            ?: d.captions.singleOrNull()
-            ?: d.captions.firstOrNull { it.base == "en" }
-            ?: return
+        val tracks = listOfNotNull(
+            if (spoken != null) d.captions.firstOrNull { !it.auto && it.base == spoken } else null,
+            d.captions.firstOrNull { it.auto },
+            d.captions.singleOrNull(),
+            d.captions.firstOrNull { it.base == "en" },
+        ).distinct().take(3)
+        if (tracks.isEmpty()) return
+        // The words of the transcript must be in the same writing as the video's own title: a transcript in another
+        // script (an Arabic one under an English title) is the wrong track, and is passed over rather than used.
+        val titleScript = AutoChapters.script(d.item.title + " " + d.description.orEmpty().take(300))
         scope.launch {
             val chapters = runCatching {
-                val cues = CaptionFiles.load(track)
                 val intro = str(R.string.auto_chapter_intro)
                 val ms = d.item.durationSec * 1000L
-                AutoChapters.generate(cues, ms, intro)
+                var made = emptyList<Chapter>()
+                for (track in tracks) {
+                    val cues = CaptionFiles.load(track)
+                    val said = AutoChapters.script(cues.filter { !it.sound }.take(200).joinToString(" ") { it.text })
+                    if (titleScript != null && said != null && said != titleScript) continue
+                    made = AutoChapters.generate(cues, ms, intro)
+                    break
+                }
+                made
             }.onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
             val now = details
             if (chapters.isNotEmpty() && now != null && now.item.id == d.item.id && now.chapters.isEmpty()) {

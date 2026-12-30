@@ -250,11 +250,29 @@ object FullscreenSwipes {
     /** Vertical drags on the right side set the volume. */
     var volume by mutableStateOf(true)
         private set
+    /** A drag sideways anywhere on the video seeks (released = jumps there). */
+    var seek by mutableStateOf(true)
+        private set
+    /** The battery level shows in the top bar of fullscreen. */
+    var battery by mutableStateOf(true)
+        private set
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
         brightness = prefs?.getBoolean(KEY_BRIGHTNESS, true) != false
         volume = prefs?.getBoolean(KEY_VOLUME, true) != false
+        seek = prefs?.getBoolean("swipe_seek", true) != false
+        battery = prefs?.getBoolean("show_battery", true) != false
+    }
+
+    fun turnSeek(on: Boolean) {
+        seek = on
+        prefs?.edit()?.putBoolean("swipe_seek", on)?.apply()
+    }
+
+    fun turnBattery(on: Boolean) {
+        battery = on
+        prefs?.edit()?.putBoolean("show_battery", on)?.apply()
     }
 
     fun turnBrightness(on: Boolean) {

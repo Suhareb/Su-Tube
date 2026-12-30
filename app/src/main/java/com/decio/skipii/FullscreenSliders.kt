@@ -10,7 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -28,6 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.BrightnessMedium
@@ -248,7 +252,16 @@ fun rememberFullscreenSliders(): FullscreenSliders {
  * The gestures: side drags go to [sliders]; middle drags follow [onPull] (how far down, for a
  * little give) and leave fullscreen on release past [ExitDistancePx] or a flick down.
  */
-fun Modifier.fullscreenGestures(sliders: FullscreenSliders, onPull: (Float) -> Unit, onSwipeDown: () -> Unit, onSwipeUp: () -> Unit = {}) = pointerInput(sliders) {
+fun Modifier.fullscreenGestures(
+    sliders: FullscreenSliders,
+    onPull: (Float) -> Unit,
+    onSwipeDown: () -> Unit,
+    onSwipeUp: () -> Unit = {},
+    /** A sideways drag (when given and [FullscreenSwipes.seek] is on): how far, as a share of the width (negative = left). */
+    onSeek: ((Float) -> Unit)? = null,
+    /** The sideways drag ended: true = let go (jump there), false = interrupted. */
+    onSeekEnd: (Boolean) -> Unit = {},
+) = pointerInput(sliders, onSeek != null) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val guard = EdgeGuard.toPx()
@@ -260,8 +273,22 @@ fun Modifier.fullscreenGestures(sliders: FullscreenSliders, onPull: (Float) -> U
             x > 1f - SideShare && FullscreenSwipes.volume -> FullscreenSliders.Kind.Volume
             else -> null
         }
-        var over = 0f
-        val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop -> change.consume(); over = overSlop } ?: return@awaitEachGesture
+        var slop = Offset.Zero
+        val start = awaitTouchSlopOrCancellation(down.id) { change, overSlop -> change.consume(); slop = overSlop } ?: return@awaitEachGesture
+        if (kotlin.math.abs(slop.x) > kotlin.math.abs(slop.y)) {
+            // Sideways: a seek (when it is on); otherwise nothing, as before.
+            if (onSeek == null || !FullscreenSwipes.seek) return@awaitEachGesture
+            var total = slop.x
+            onSeek(total / size.width)
+            val finished = horizontalDrag(start.id) { change ->
+                total += change.positionChange().x
+                onSeek(total / size.width)
+                change.consume()
+            }
+            onSeekEnd(finished)
+            return@awaitEachGesture
+        }
+        val over = slop.y
         val range = (size.height * SwipeRangeShare).coerceAtLeast(1f)
         if (kind != null && sliders.begin(kind)) {
             sliders.move(-over / range)
@@ -339,5 +366,47 @@ fun BoxScope.SliderLevel(sliders: FullscreenSliders) {
         )
         Spacer(Modifier.height(10.dp))
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+    }
+}
+
+
+/** The battery level, for fullscreen's top bar (the status bar is hidden there): an icon and the percentage. */
+@Composable
+fun BatteryChip(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var level by remember { mutableStateOf(-1) }
+    var charging by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        fun read(intent: android.content.Intent?) {
+            intent ?: return
+            val raw = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+            if (raw >= 0 && scale > 0) level = raw * 100 / scale
+            val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+            charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        }
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: android.content.Intent?) = read(intent)
+        }
+        read(context.registerReceiver(receiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)))
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    if (level < 0) return
+    androidx.compose.foundation.layout.Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(
+            when {
+                charging -> Icons.Rounded.BatteryChargingFull
+                level <= 15 -> Icons.Rounded.BatteryAlert
+                else -> Icons.Rounded.BatteryFull
+            },
+            contentDescription = null,
+            tint = if (level <= 15 && !charging) Color(0xFFFF6B6B) else Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        androidx.compose.material3.Text("$level%", color = Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
 }

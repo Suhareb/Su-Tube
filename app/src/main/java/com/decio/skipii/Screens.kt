@@ -95,6 +95,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -836,25 +838,27 @@ private fun LibraryHero(onSettings: () -> Unit) {
                 }
             } else Spacer(Modifier.width(1.dp))
             // Between the two: Incognito (just the icon; it's filled while it's on).
-            HeroButton(Icons.Rounded.VisibilityOff, null, primary = Incognito.on, description = stringResource(R.string.inc_button)) { Incognito.toggle() }
+            HeroButton(Icons.Rounded.VisibilityOff, null, primary = Incognito.on, description = stringResource(R.string.inc_button), eye = true) { Incognito.toggle() }
             HeroButton(Icons.Rounded.Settings, stringResource(R.string.settings_title), primary = false, onClick = onSettings)
         }
     }
 }
 
 @Composable
-private fun HeroButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String?, primary: Boolean, description: String? = null, onClick: () -> Unit) {
+private fun HeroButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String?, primary: Boolean, description: String? = null, eye: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier
             .pressable(pressedScale = 0.96f, onClick = onClick)
             .clip(CircleShape)
             .background(if (primary) c.primaryContainer else c.surfaceContainerHigh)
-            .padding(horizontal = if (label != null) 18.dp else 12.dp, vertical = 11.dp),
+            .padding(horizontal = if (label != null) 18.dp else if (eye) 13.dp else 12.dp, vertical = if (eye) 9.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (primary) c.onPrimaryContainer else c.onSurface
-        Icon(icon, description ?: label, tint = tint, modifier = Modifier.size(19.dp))
+        // The Incognito button's eye: bigger than the other icons, blinking while Incognito is off, shut while it is on.
+        if (eye) IncognitoEye(closed = primary, tint = tint, modifier = Modifier.semantics { contentDescription = description ?: label.orEmpty() }, width = 34.dp)
+        else Icon(icon, description ?: label, tint = tint, modifier = Modifier.size(19.dp))
         if (label != null) {
             Spacer(Modifier.width(8.dp))
             Text(label, color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)

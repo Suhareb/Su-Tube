@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1045,6 +1047,8 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(pb, "music", str(R.string.settings_music_normal_title), listOf(str(R.string.settings_music_normal_line))))
     add(Entry(pb, "zoom", str(R.string.settings_zoom_fill_title), listOf(str(R.string.settings_zoom_fill_on), str(R.string.settings_zoom_fill_off))))
     add(Entry(pb, "swipe_brightness", str(R.string.settings_swipe_brightness_title), listOf(str(R.string.settings_swipe_brightness_line), str(R.string.settings_swipe_words))))
+    add(Entry(pb, "swipe_seek", "Drag to seek", listOf("seek", "swipe", "drag", "fullscreen", "scrub")))
+    add(Entry(pb, "show_battery", "Battery level in fullscreen", listOf("battery", "percentage", "fullscreen", "status")))
     add(Entry(pb, "swipe_volume", str(R.string.settings_swipe_volume_title), listOf(str(R.string.settings_swipe_volume_line), str(R.string.settings_swipe_words))))
     add(Entry(pb, "audio", str(R.string.bar_audio_only), listOf(str(R.string.settings_audio_only_line))))
     add(Entry(pb, "bar_expanded", str(R.string.settings_bar_expanded_title), listOf(str(R.string.settings_bar_expanded_line), "bar", "pill", "card")))
@@ -1117,7 +1121,7 @@ private fun entries(): List<Entry> = buildList {
 private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
 /** Rows a TV doesn't show (PlaybackPage): never found by a search there. */
-private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "live")
+private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "swipe_seek", "show_battery", "live")
 
 private fun hits(query: String, tv: Boolean = false): List<Hit> {
     val q = fold(query.trim())
@@ -1454,8 +1458,22 @@ private fun PlaybackPage(player: PlayerState) {
     // Fullscreen's side swipes (#62). A TV's player has no touch gestures.
     if (!tv) {
         Spacer(Modifier.height(14.dp))
-        Joined(2) { i, shape ->
-            if (i == 0) SwitchSetting(
+        Joined(4) { i, shape ->
+            if (i == 3) SwitchSetting(
+                "show_battery", shape,
+                "Battery level in fullscreen",
+                "Shows the battery percentage in the top bar while watching fullscreen",
+                FullscreenSwipes.battery,
+                icon = Icons.Rounded.BatteryFull,
+            ) { FullscreenSwipes.turnBattery(it) }
+            else if (i == 2) SwitchSetting(
+                "swipe_seek", shape,
+                "Drag to seek",
+                "Drag sideways anywhere on the fullscreen video to move through it; let go to jump",
+                FullscreenSwipes.seek,
+                icon = Icons.Rounded.SwapHoriz,
+            ) { FullscreenSwipes.turnSeek(it) }
+            else if (i == 0) SwitchSetting(
                 "swipe_brightness", shape,
                 stringResource(R.string.settings_swipe_brightness_title),
                 stringResource(R.string.settings_swipe_brightness_line),
