@@ -16,7 +16,45 @@
 
 # changes something people see or feel (faster, fewer errors); then say that.
 
-# 
+#
+
+#
+
+# \## v1.31
+
+#
+- New: search history syncs with your YouTube account, with a switch
+- New: videos left half-watched on other devices resume where they stopped
+- Improved: switching quality by one step keeps playing; bigger jumps wait for the new quality
+- Improved: sharper thumbnails everywhere
+
+#
+
+# \## v1.30
+
+#
+- New: aspect ratio button in fullscreen (Original, Fit, Zoom, Fill)
+- New: loop button on the video page
+- New: Search opens the keyboard when it's opened with nothing searched
+- Improved: pinch-zoom shares the new aspect modes
+- Improved: refused streams and bot checks retry quietly before showing an error
+- Fixed: auto chapters could come out in the wrong language
+- Fixed: Home autoplay preview could play a dubbed audio track
+
+#
+
+# \## v1.29
+
+#
+- New: creator end screens and info cards, with a hide button
+- New: News filter in Trending and Region
+- New: panel blur now blurs the live page behind comments
+- Improved: player time shows elapsed and remaining
+- Improved: Home autoplay card is seekable, and opening it continues from the preview position
+- Improved: auto chapters work for Chinese, Japanese and Thai
+- Fixed: downloads no longer corrupt when a server ignores range requests
+- Fixed: the last watch-time report is no longer lost when skipping quickly
+- Fixed: a failed like can no longer overwrite a newer like state
 
 # \## v1.28
 
