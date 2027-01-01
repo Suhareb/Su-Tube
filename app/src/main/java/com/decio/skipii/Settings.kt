@@ -1123,7 +1123,7 @@ private fun entries(): List<Entry> = buildList {
 private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
 /** Rows a TV doesn't show (PlaybackPage): never found by a search there. */
-private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "swipe_seek", "show_battery", "live", "pin_speed", "pin_captions", "pin_audio", "pin_quality", "pin_pip", "pin_looks")
+private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "swipe_seek", "show_battery", "live", "pin_speed", "pin_captions", "pin_audio", "pin_quality", "pin_pip", "pin_autoplay", "pin_looks")
 
 private fun hits(query: String, tv: Boolean = false): List<Hit> {
     val q = fold(query.trim())

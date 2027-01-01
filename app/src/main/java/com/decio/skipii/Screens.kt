@@ -146,7 +146,7 @@ fun HomeScreen(
             ScreenHeader(title = "Su Tube", brandMark = true) {
                 UpdateAction()
                 // Incognito on: a tap here turns it off.
-                if (Incognito.on) CircleAction(Icons.Rounded.VisibilityOff, stringResource(R.string.inc_turn_off)) { Incognito.toggle() }
+                if (Incognito.on) IncognitoAction(stringResource(R.string.inc_turn_off)) { Incognito.toggle() }
                 AccountAction(onAccount)
             }
         },
@@ -189,7 +189,8 @@ private fun PublicNote(onSignIn: () -> Unit, regionPicked: Boolean = false) {
             .clip(RoundedCornerShape(22.dp)).background(c.surfaceContainerHigh).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (incognito) Icons.Rounded.VisibilityOff else Icons.Rounded.Public, null, tint = c.primary, modifier = Modifier.size(22.dp))
+        if (incognito) IncognitoEye(closed = true, tint = c.primary, width = 26.dp)
+        else Icon(Icons.Rounded.Public, null, tint = c.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             if (regionPicked) "Popular videos in ${Region.name(Region.code)}. Your own feed returns when Region is set to Automatic."

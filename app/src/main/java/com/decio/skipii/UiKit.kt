@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import java.util.Locale
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -179,6 +181,23 @@ fun CircleAction(icon: ImageVector, contentDescription: String, onClick: () -> U
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, tint = c.onSurface, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** [CircleAction] with the Incognito eye (shut while Incognito is on), the same drawing as the Incognito button. */
+@Composable
+fun IncognitoAction(contentDescription: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .pressable(onClick = onClick)
+            .clip(CircleShape)
+            .background(c.surfaceContainerHigh)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        IncognitoEye(closed = Incognito.on, tint = c.onSurface, width = 28.dp)
     }
 }
 

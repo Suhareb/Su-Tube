@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -156,8 +157,14 @@ object Looks {
         return mul(saturation(sat * vib), m)
     }
 
-    /** Puts the current look on the video's TextureView (null paint when there is none). */
+    /** The look as a render effect for the video's layer (Android 12+). */
+    @androidx.annotation.RequiresApi(31)
+    fun effect(): androidx.compose.ui.graphics.RenderEffect =
+        android.graphics.RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix(matrix()))).asComposeRenderEffect()
+
+    /** Before Android 12: the colour filter on the video's TextureView (null paint when there is none). */
     fun applyTo(view: View) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return
         val tv = view as? TextureView ?: return
         val paint = if (isDefault) null else Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix(matrix())) }
         tv.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
@@ -249,6 +256,7 @@ enum class FsControl(val key: String, val title: String) {
     Audio("audio", "Audio track"),
     Quality("quality", "Quality"),
     Pip("pip", "Picture-in-picture"),
+    Autoplay("autoplay", "Autoplay next"),
     Looks("looks", "Looks"),
 }
 

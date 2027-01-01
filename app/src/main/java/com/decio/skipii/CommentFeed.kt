@@ -226,7 +226,7 @@ object CommentFeed {
             repliesToken = repliesToken?.takeIf { replyCount > 0 },
             liked = false,
             isCreator = r.optBoolean("authorIsChannelOwner"),
-            gif = findAttachedGif(r.optJSONObject("contentText")),
+            gif = findAttachedGif(r.optJSONObject("contentText")) ?: deepGif(r),
         )
     }
 
@@ -237,6 +237,38 @@ object CommentFeed {
      * (`attachmentRuns` → `element.type.imageType.image.sources`) or as a bare url; any picture there that is
      * a Giphy/Tenor/.gif address, or a large attached image, is taken.
      */
+    private val SKIP_KEYS = setOf("author", "avatar", "avatarThumbnailUrl", "authorThumbnail", "authorEndpoint", "toolbar", "engagementToolbar", "pinnedText")
+
+    /** Any GIF address, or any large picture (not an avatar), anywhere in the comment's data. */
+    private fun deepGif(node: Any?, depth: Int = 0): String? {
+        if (depth > 14) return null
+        when (node) {
+            is String -> return node.takeIf { GIF_URL.containsMatchIn(it) }?.let { GIF_URL.find(it)?.value }
+            is org.json.JSONArray -> for (i in 0 until node.length()) deepGif(node.opt(i), depth + 1)?.let { return it }
+            is JSONObject -> {
+                val sources = node.optJSONArray("sources")
+                if (sources != null) {
+                    var best: String? = null
+                    var bestWidth = 0
+                    for (j in 0 until sources.length()) {
+                        val s = sources.optJSONObject(j) ?: continue
+                        val url = s.optString("url").takeIf { it.startsWith("http") } ?: continue
+                        val w = s.optInt("width", 0)
+                        if (best == null || w >= bestWidth) { best = url; bestWidth = w }
+                    }
+                    if (best != null && (bestWidth >= 120 || GIF_URL.containsMatchIn(best))) return best
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    if (k in SKIP_KEYS) continue
+                    deepGif(node.opt(k), depth + 1)?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
     private fun findAttachedGif(content: JSONObject?): String? {
         content ?: return null
         val runs = content.optJSONArray("attachmentRuns")
@@ -280,7 +312,7 @@ object CommentFeed {
             repliesToken = repliesToken?.takeIf { replyCount > 0 },
             liked = state?.optString("likeState") == "TOOLBAR_LIKE_STATE_LIKED",
             isCreator = author?.optBoolean("isCreator") == true,
-            gif = findAttachedGif(props.optJSONObject("content")),
+            gif = findAttachedGif(props.optJSONObject("content")) ?: deepGif(entity) ?: deepGif(vm),
         )
     }
 }

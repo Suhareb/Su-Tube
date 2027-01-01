@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 
@@ -60,7 +61,10 @@ object SharedVideoTexture {
 @Composable
 fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
     AndroidView(
-        modifier = modifier.lookMask("video"),
+        modifier = modifier.lookMask("video").graphicsLayer {
+            // The Looks sliders (Android 12+); older versions filter the TextureView itself, in `update`.
+            if (android.os.Build.VERSION.SDK_INT >= 31 && !Looks.isDefault) renderEffect = Looks.effect()
+        },
         factory = { context ->
             TextureView(context).apply {
                 // A view created after the texture exists shows it straight away.

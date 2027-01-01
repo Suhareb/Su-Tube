@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.graphics.luminance
@@ -612,6 +613,16 @@ fun VideoContent(
                         }) { ink -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = Modifier.size(ctl * 0.5f)) }
                     }
             }
+            val autoplayControl: @Composable () -> Unit = {
+                OverlayTile(
+                    "Autoplay next", enabled, ctl, filled = AutoplayNext.on,
+                    onClick = {
+                        touched()
+                        AutoplayNext.choose(!AutoplayNext.on)
+                        aspectNote = if (AutoplayNext.on) "Autoplay on" else "Autoplay off"
+                    },
+                ) { ink -> Icon(Icons.Rounded.PlayCircle, null, tint = ink, modifier = Modifier.size(ctl * 0.55f)) }
+            }
             val looksControl: @Composable () -> Unit = {
                 OverlayTile("Looks", enabled, ctl, filled = looksOpen, onClick = { touched(); looksOpen = !looksOpen }) { RainbowIcon(ctl * 0.5f) }
             }
@@ -718,7 +729,7 @@ fun VideoContent(
                         if (fullscreen) {
                             val available = FsControl.values().filter {
                                 when (it) {
-                                    FsControl.Speed, FsControl.Looks -> true
+                                    FsControl.Speed, FsControl.Looks, FsControl.Autoplay -> true
                                     FsControl.Captions -> state.captions.tracks.isNotEmpty()
                                     FsControl.Audio -> (state.details?.audioTracks?.size ?: 0) > 1
                                     FsControl.Quality -> (state.decodedHeight?.let { h -> "${h}p" } ?: state.details?.quality) != null
@@ -735,6 +746,7 @@ fun VideoContent(
                                     FsControl.Audio -> audioControl()
                                     FsControl.Quality -> qualityControl()
                                     FsControl.Pip -> pipControl()
+                                    FsControl.Autoplay -> autoplayControl()
                                     FsControl.Looks -> looksControl()
                                 }
                             }
@@ -762,6 +774,7 @@ fun VideoContent(
                                                     FsControl.Audio -> state.sheet = PlayerSheet.Audio
                                                     FsControl.Quality -> if (!toggleDrop(DropKind.Quality, 1)) state.sheet = PlayerSheet.Quality
                                                     FsControl.Pip -> { controlsVisible = false; if (pip?.enter(state.videoAspect) == false) state.actionMessage = str(R.string.video_pip_off) }
+                                                    FsControl.Autoplay -> AutoplayNext.choose(!AutoplayNext.on)
                                                     FsControl.Looks -> looksOpen = !looksOpen
                                                 }
                                             },
@@ -1654,7 +1667,10 @@ private fun BoxScope.OverlayDrop(
     val gap = with(density) { 8.dp.toPx() }
     val width = with(density) { DropWidth.toPx() }
     // Never over the time row and scrubber.
-    val room = with(density) { (boxHeight - anchor.bottom - gap).toDp() } - DropBottomReserve
+    // From a button on the bottom row the card opens upward; from one in the top half, downward.
+    val up = anchor.center.y > boxHeight / 2f
+    val room = if (up) with(density) { (anchor.top - gap).toDp() } - 16.dp
+    else with(density) { (boxHeight - anchor.bottom - gap).toDp() } - DropBottomReserve
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) {
@@ -1667,7 +1683,12 @@ private fun BoxScope.OverlayDrop(
     }
     Column(
         Modifier
-            .offset { IntOffset((anchor.right - width).roundToInt(), (anchor.bottom + gap).roundToInt()) }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val x = (anchor.right - width).roundToInt().coerceAtLeast(0)
+                val y = if (up) (anchor.top - gap - placeable.height).roundToInt().coerceAtLeast(0) else (anchor.bottom + gap).roundToInt()
+                layout(placeable.width, placeable.height) { placeable.place(x, y) }
+            }
             .width(DropWidth)
             .heightIn(max = room.coerceAtLeast(DropHeaderHeight + DropRowHeight * 2))
             .graphicsLayer {
@@ -1676,7 +1697,7 @@ private fun BoxScope.OverlayDrop(
                 scaleY = s
                 alpha = (shown * 3f).coerceIn(0f, 1f)
                 // Grows out of the pill, from under its middle.
-                transformOrigin = TransformOrigin(1f - anchor.width / 2f / size.width, -10.dp.toPx() / size.height)
+                transformOrigin = TransformOrigin(1f - anchor.width / 2f / size.width, if (up) 1f + 10.dp.toPx() / size.height else -10.dp.toPx() / size.height)
                 shape = RoundedCornerShape(22.dp)
                 clip = true
             }
