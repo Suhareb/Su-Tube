@@ -581,7 +581,7 @@ object StreamSelection {
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }
             .groupBy { it.height }
             .mapNotNull { (h, streams) ->
-                val video = streams.mapNotNull { kbps(it.averageBitrate) ?: kbps(it.bitrate) }.minOrNull() ?: return@mapNotNull null
+                val video = streams.mapNotNull { kbps(it.bitrate) }.minOrNull() ?: return@mapNotNull null
                 h to video + audio
             }.toMap()
     }
