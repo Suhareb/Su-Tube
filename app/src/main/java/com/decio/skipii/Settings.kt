@@ -1048,6 +1048,8 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(pb, "zoom", str(R.string.settings_zoom_fill_title), listOf(str(R.string.settings_zoom_fill_on), str(R.string.settings_zoom_fill_off))))
     add(Entry(pb, "swipe_brightness", str(R.string.settings_swipe_brightness_title), listOf(str(R.string.settings_swipe_brightness_line), str(R.string.settings_swipe_words))))
     add(Entry(pb, "swipe_seek", "Drag to seek", listOf("seek", "swipe", "drag", "fullscreen", "scrub")))
+    add(Entry(pb, "autoplay_next", "Autoplay next video", listOf("autoplay", "next", "queue", "end", "continue")))
+    FsControl.values().forEach { add(Entry(pb, "pin_" + it.key, it.title + " (fullscreen bar)", listOf("pin", "fullscreen", "controls", "settings button", "bar"))) }
     add(Entry(pb, "show_battery", "Battery level in fullscreen", listOf("battery", "percentage", "fullscreen", "status")))
     add(Entry(pb, "swipe_volume", str(R.string.settings_swipe_volume_title), listOf(str(R.string.settings_swipe_volume_line), str(R.string.settings_swipe_words))))
     add(Entry(pb, "audio", str(R.string.bar_audio_only), listOf(str(R.string.settings_audio_only_line))))
@@ -1121,7 +1123,7 @@ private fun entries(): List<Entry> = buildList {
 private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
 /** Rows a TV doesn't show (PlaybackPage): never found by a search there. */
-private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "swipe_seek", "show_battery", "live")
+private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "swipe_seek", "show_battery", "live", "pin_speed", "pin_captions", "pin_audio", "pin_quality", "pin_pip", "pin_looks")
 
 private fun hits(query: String, tv: Boolean = false): List<Hit> {
     val q = fold(query.trim())
@@ -1376,12 +1378,17 @@ private fun PlaybackPage(player: PlayerState) {
     }
     val picture = if (tv) listOf(0, 1, 3) else listOf(0, 1, 2, 3)
     Spacer(Modifier.height(14.dp))
-    Joined(1) { _, shape ->
-        SwitchSetting(
+    Joined(2) { i, shape ->
+        if (i == 0) SwitchSetting(
             "home_autoplay", shape, "Autoplay on Home",
             "The video in focus plays, muted, in its card as you scroll Home and Trending. Stops when you scroll or open a video.",
             HomePreview.enabled, icon = Icons.Rounded.PlayCircle,
         ) { HomePreview.choose(it) }
+        else SwitchSetting(
+            "autoplay_next", shape, "Autoplay next video",
+            "When a video ends, the next suggested one starts by itself. Also on the player's own Autoplay switch.",
+            AutoplayNext.on, icon = Icons.Rounded.PlayCircle,
+        ) { AutoplayNext.choose(it) }
     }
     Spacer(Modifier.height(18.dp))
     // The controls and how they behave.
@@ -1487,6 +1494,24 @@ private fun PlaybackPage(player: PlayerState) {
                 FullscreenSwipes.volume,
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
             ) { FullscreenSwipes.turnVolume(it) }
+        }
+    }
+    // Which fullscreen controls sit on the bar and which are tucked into one settings button.
+    if (!tv) {
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Fullscreen controls on the bar. Turn one off to tuck it into a settings button; with none tucked away the button is gone, with just one it becomes that control.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        )
+        val pinnable = FsControl.values()
+        Joined(pinnable.size) { i, shape ->
+            val control = pinnable[i]
+            SwitchSetting(
+                "pin_" + control.key, shape, control.title,
+                if (FullscreenControls.pinned(control)) "On the bar" else "Inside the settings button",
+                FullscreenControls.pinned(control),
+                icon = Icons.Rounded.Tune,
+            ) { FullscreenControls.pin(control, it) }
         }
     }
     // The playback bar: kept open by default, how its progress bar looks, and the extra seek buttons.

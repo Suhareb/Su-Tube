@@ -41,6 +41,8 @@ class SkipiiApplication : Application(), ImageLoaderFactory {
         TvSessions.init(this)
         FullscreenZoom.init(this)
         FullscreenSwipes.init(this)
+        Looks.init(this)
+        FullscreenControls.init(this)
         SeekStep.init(this)
         ChaptersStayOpen.init(this)
         AutoPip.init(this)

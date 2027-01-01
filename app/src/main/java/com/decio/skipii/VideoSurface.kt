@@ -83,6 +83,8 @@ fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
                 })
             }
         },
+        // The Looks sliders' colour matrix, on the picture only; re-run when a slider moves.
+        update = { Looks.applyTo(it) },
     )
     val version = SharedVideoTexture.version
     LaunchedEffect(player, version) {

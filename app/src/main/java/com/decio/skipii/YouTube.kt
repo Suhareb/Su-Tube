@@ -100,6 +100,8 @@ data class VideoDetails(
     val audioTrackId: String? = null,
     /** [chapters] were worked out on the phone from the captions (AutoChapters.kt), not YouTube's or the creator's. */
     val autoChapters: Boolean = false,
+    /** What each height needs to stream, video plus audio, in kilobits a second (from the streams' own bitrates). */
+    val bitrates: Map<Int, Int> = emptyMap(),
 )
 
 /** A link in a video description: characters [start] until [end] open [url]. */
@@ -172,6 +174,8 @@ data class Comment(
     val liked: Boolean = false,
     /** Written by the channel that owns the video. */
     val isCreator: Boolean = false,
+    /** A picture YouTube attached to the comment (a GIF), found in its data rather than in its words. */
+    val gif: String? = null,
 )
 
 @Immutable
@@ -240,6 +244,7 @@ object YouTube {
             playable = picked.isPlayable || (live && !info.hlsUrl.isNullOrBlank()),
             quality = picked.playedHeight?.let { "${it}p" },
             qualities = StreamSelection.heights(info),
+            bitrates = StreamSelection.bitrates(info),
             aspect = (if (picked.usesSeparate) picked.video else picked.muxed)
                 ?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height },
             chapters = info.streamSegments.orEmpty()
@@ -566,6 +571,19 @@ object StreamSelection {
         return family.groupBy { it.height }
             .map { (_, sameHeight) -> sameHeight.maxBy { it.fps * 100_000L + it.bitrate } }
             .sortedBy { it.height }
+    }
+
+    /** Per height: the usual (lowest) video bitrate at it plus the smallest audio, in kbit/s. Heights without a known bitrate are left out. */
+    fun bitrates(info: StreamInfo): Map<Int, Int> {
+        fun kbps(bps: Int) = bps.takeIf { it > 0 }?.let { it / 1000 }
+        val audio = info.audioStreams.mapNotNull { kbps(it.averageBitrate) ?: kbps(it.bitrate) }.minOrNull() ?: 0
+        return info.videoOnlyStreams
+            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }
+            .groupBy { it.height }
+            .mapNotNull { (h, streams) ->
+                val video = streams.mapNotNull { kbps(it.averageBitrate) ?: kbps(it.bitrate) }.minOrNull() ?: return@mapNotNull null
+                h to video + audio
+            }.toMap()
     }
 
     fun heights(info: StreamInfo): List<Int> = info.videoOnlyStreams

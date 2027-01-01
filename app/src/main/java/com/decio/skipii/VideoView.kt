@@ -71,6 +71,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -177,8 +180,12 @@ fun VideoContent(
     fun touched() { touchedAt = System.nanoTime() }
     // Fullscreen's quality and speed pickers (OverlayDrop, GitHub #25 / #31): the controls stay up while one is open.
     var drop by remember { mutableStateOf<DropKind?>(null) }
-    LaunchedEffect(controlsVisible, state.isPlaying, touchedAt, drop) {
-        if (controlsVisible && state.isPlaying && drop == null) {
+    // Looks (colour sliders): open panel, a slider being held (everything else hides), and the fullscreen settings menu.
+    var looksOpen by remember { mutableStateOf(false) }
+    var looksDragging by remember { mutableStateOf(false) }
+    var settingsMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible, state.isPlaying, touchedAt, drop, settingsMenu) {
+        if (controlsVisible && state.isPlaying && drop == null && !settingsMenu) {
             delay(Motion.ControlsHideMs)
             controlsVisible = false
         }
@@ -437,7 +444,7 @@ fun VideoContent(
                 }
             }
             // Captions on the picture, stepping up out of the controls' way while they show (and the Ask pill's).
-            if (state.error == null) {
+            if (state.error == null && !looksDragging) {
                 val captionLift by androidx.compose.animation.core.animateDpAsState(
                     when {
                         overlay && controlsVisible && interactive -> if (fullscreen) 72.dp else 56.dp
@@ -498,10 +505,20 @@ fun VideoContent(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
+        // Looks: colour sliders for the picture; holding one hides all else so the effect is seen.
+        if (fullscreen && looksOpen && state.error == null) {
+            LooksPanel(
+                onDragging = { looksDragging = it },
+                hidden = looksDragging,
+                onClose = { looksOpen = false; looksDragging = false },
+                modifier = Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(end = 16.dp).fillMaxWidth(0.42f).widthIn(max = 340.dp),
+            )
+        }
         // The creator's end-screen tiles and cards, over the picture, with a button to hide them.
-        EndScreenOverlay(state, Modifier.align(Alignment.Center).fillMaxSize().aspectFit(state.videoAspect))
+        if (!looksDragging) EndScreenOverlay(state, Modifier.align(Alignment.Center).fillMaxSize().aspectFit(state.videoAspect))
         // The last seconds, with something queued: what plays next, and a way to stop it.
-        UpNextCard(state, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (fullscreen) 56.dp else 12.dp))
+        if (!looksDragging) UpNextCard(state, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (fullscreen) 56.dp else 12.dp))
         // The Ask pill stays reachable while the controls are hidden.
         if (!controlsVisible) {
             state.askSegment?.let { segment ->
@@ -510,7 +527,7 @@ fun VideoContent(
                 }
             }
         }
-        if (overlay) Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibleAlpha * controlsAlpha() * (1f - scrubFade) }) {
+        if (overlay) Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibleAlpha * controlsAlpha() * (1f - scrubFade) * (if (looksDragging) 0f else 1f) }) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
@@ -524,6 +541,8 @@ fun VideoContent(
             // Drawn like the playback pill's buttons (0.5.67): the bar's tone for the round ones, a
             // full-primary circle, a size up, for play.
             val tool = if (fullscreen) 40.dp else 36.dp
+            // Fullscreen's controls sit in the bottom row, a size down.
+            val ctl = if (fullscreen) 34.dp else tool
             val inset = if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier
             // Fullscreen's quality and speed cards hang from their pills: both measured where the tap happens.
             val dropAnchors = remember { arrayOfNulls<LayoutCoordinates>(4) }
@@ -540,6 +559,62 @@ fun VideoContent(
                 return true
             }
             Box(Modifier.fillMaxSize().then(inset).onGloballyPositioned { dropAnchors[0] = it }) {
+            val speedControl: @Composable () -> Unit = {
+                    val stickySpeed = PlaybackSpeed.remember && !PlaybackSpeed.isNormal(state.speed)
+                    OverlayPill(
+                        PlaybackSpeed.label(state.speed) + "×", stringResource(R.string.video_playback_speed), enabled, ctl, filled = stickySpeed,
+                        modifier = Modifier.onGloballyPositioned { dropAnchors[2] = it },
+                    ) {
+                        touched()
+                        if (!toggleDrop(DropKind.Speed, 2)) state.sheet = PlayerSheet.Speed
+                    }
+            }
+            val audioControl: @Composable () -> Unit = {
+                    // Dubs: next to speed, for a video with another audio track.
+                    if ((state.details?.audioTracks?.size ?: 0) > 1) {
+                        OverlayTile(stringResource(R.string.video_audio_track), enabled, ctl, onClick = { touched(); state.sheet = PlayerSheet.Audio }) { ink ->
+                            Icon(Icons.Rounded.Audiotrack, null, tint = ink, modifier = Modifier.size(ctl * 0.5f))
+                        }
+                    }
+            }
+            val captionsControl: @Composable () -> Unit = {
+                    // Captions (filled while on): fullscreen's card, or the sheet.
+                    if (state.captions.tracks.isNotEmpty()) {
+                        OverlayTile(
+                            stringResource(R.string.video_captions), enabled, ctl, filled = state.captions.on,
+                            modifier = Modifier.onGloballyPositioned { dropAnchors[3] = it },
+                            onClick = {
+                                touched()
+                                // On at once (no second press); the card / sheet is there to pick another language.
+                                state.captions.turn(true)
+                                if (!toggleDrop(DropKind.Captions, 3)) state.sheet = PlayerSheet.Captions
+                            },
+                        ) { ink -> Icon(Icons.Rounded.ClosedCaption, null, tint = ink, modifier = Modifier.size(ctl * 0.52f)) }
+                    }
+            }
+            val qualityControl: @Composable () -> Unit = {
+                    // The label is the resolution actually decoded; the requested one until known.
+                    (state.decodedHeight?.let { "${it}p" } ?: state.details?.quality)?.let { quality ->
+                        OverlayPill(
+                            if (QualityPreference.height == null) stringResource(R.string.video_quality_auto) + " · $quality" else quality, stringResource(R.string.video_quality), enabled, ctl,
+                            modifier = Modifier.onGloballyPositioned { dropAnchors[1] = it },
+                        ) {
+                            touched()
+                            if (!toggleDrop(DropKind.Quality, 1)) state.sheet = PlayerSheet.Quality
+                        }
+                    }
+            }
+            val pipControl: @Composable () -> Unit = {
+                    if (pip?.supported == true) {
+                        OverlayTile(stringResource(R.string.video_pip), enabled, ctl, onClick = {
+                            controlsVisible = false
+                            if (!pip.enter(state.videoAspect)) state.actionMessage = str(R.string.video_pip_off)
+                        }) { ink -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = Modifier.size(ctl * 0.5f)) }
+                    }
+            }
+            val looksControl: @Composable () -> Unit = {
+                OverlayTile("Looks", enabled, ctl, filled = looksOpen, onClick = { touched(); looksOpen = !looksOpen }) { RainbowIcon(ctl * 0.5f) }
+            }
                 // Top row: the title (fullscreen); audio only (portrait), speed, quality, picture-in-picture.
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),
@@ -570,48 +645,8 @@ fun VideoContent(
                             Icon(Icons.Outlined.Headphones, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
                         }
                     }
-                    val stickySpeed = PlaybackSpeed.remember && !PlaybackSpeed.isNormal(state.speed)
-                    OverlayPill(
-                        PlaybackSpeed.label(state.speed) + "×", stringResource(R.string.video_playback_speed), enabled, tool, filled = stickySpeed,
-                        modifier = Modifier.onGloballyPositioned { dropAnchors[2] = it },
-                    ) {
-                        touched()
-                        if (!toggleDrop(DropKind.Speed, 2)) state.sheet = PlayerSheet.Speed
-                    }
-                    // Dubs: next to speed, for a video with another audio track.
-                    if ((state.details?.audioTracks?.size ?: 0) > 1) {
-                        OverlayTile(stringResource(R.string.video_audio_track), enabled, tool, onClick = { touched(); state.sheet = PlayerSheet.Audio }) { ink ->
-                            Icon(Icons.Rounded.Audiotrack, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
-                        }
-                    }
-                    // Captions (filled while on): fullscreen's card, or the sheet.
-                    if (state.captions.tracks.isNotEmpty()) {
-                        OverlayTile(
-                            stringResource(R.string.video_captions), enabled, tool, filled = state.captions.on,
-                            modifier = Modifier.onGloballyPositioned { dropAnchors[3] = it },
-                            onClick = {
-                                touched()
-                                // On at once (no second press); the card / sheet is there to pick another language.
-                                state.captions.turn(true)
-                                if (!toggleDrop(DropKind.Captions, 3)) state.sheet = PlayerSheet.Captions
-                            },
-                        ) { ink -> Icon(Icons.Rounded.ClosedCaption, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
-                    }
-                    // The label is the resolution actually decoded; the requested one until known.
-                    (state.decodedHeight?.let { "${it}p" } ?: state.details?.quality)?.let { quality ->
-                        OverlayPill(
-                            if (QualityPreference.height == null) stringResource(R.string.video_quality_auto) + " · $quality" else quality, stringResource(R.string.video_quality), enabled, tool,
-                            modifier = Modifier.onGloballyPositioned { dropAnchors[1] = it },
-                        ) {
-                            touched()
-                            if (!toggleDrop(DropKind.Quality, 1)) state.sheet = PlayerSheet.Quality
-                        }
-                    }
-                    if (pip?.supported == true) {
-                        OverlayTile(stringResource(R.string.video_pip), enabled, tool, onClick = {
-                            controlsVisible = false
-                            if (!pip.enter(state.videoAspect)) state.actionMessage = str(R.string.video_pip_off)
-                        }) { ink -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = Modifier.size(tool * 0.5f)) }
+                    if (!fullscreen) {
+                        speedControl(); audioControl(); captionsControl(); qualityControl(); pipControl()
                     }
                 }
                 // −10 · play · +10, as on the pill; play a circle a size up from the skips.
@@ -637,6 +672,23 @@ fun VideoContent(
                         .padding(start = 14.dp, end = 8.dp, bottom = if (fullscreen) 6.dp else 14.dp),
                 ) {
                     var scrubPreview by remember { mutableStateOf<Long?>(null) }
+                    if (fullscreen) {
+                        Scrubber(
+                            segments = if (SponsorBlock.enabled) state.segments.filter { it.action != SponsorBlock.Action.Off } else emptyList(),
+                            positionMs = state.positionMs,
+                            bufferedMs = state.bufferedMs,
+                            durationMs = state.durationMs,
+                            enabled = enabled,
+                            onPreview = { scrubPreview = it; touched() },
+                            onSeek = { scrubPreview = null; state.seekTo(it); touched() },
+                            // As the portrait playback head draws it.
+                            track = Color.White.copy(alpha = 0.32f),
+                            buffered = Color.White.copy(alpha = 0.45f),
+                            played = MaterialTheme.colorScheme.primary,
+                            trackHeight = 3.dp,
+                            chapters = state.details?.chapters.orEmpty().map { it.startMs },
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             val shownMs = scrubPreview ?: state.positionMs
@@ -664,6 +716,61 @@ fun VideoContent(
                             }
                         }
                         if (fullscreen) {
+                            val available = FsControl.values().filter {
+                                when (it) {
+                                    FsControl.Speed, FsControl.Looks -> true
+                                    FsControl.Captions -> state.captions.tracks.isNotEmpty()
+                                    FsControl.Audio -> (state.details?.audioTracks?.size ?: 0) > 1
+                                    FsControl.Quality -> (state.decodedHeight?.let { h -> "${h}p" } ?: state.details?.quality) != null
+                                    FsControl.Pip -> pip?.supported == true
+                                }
+                            }
+                            val inside = available.filter { !FullscreenControls.pinned(it) }
+                            // Exactly one tucked away: its own button, not a menu of one.
+                            val onBar = if (inside.size == 1) available else available.filter { FullscreenControls.pinned(it) }
+                            onBar.forEach {
+                                when (it) {
+                                    FsControl.Speed -> speedControl()
+                                    FsControl.Captions -> captionsControl()
+                                    FsControl.Audio -> audioControl()
+                                    FsControl.Quality -> qualityControl()
+                                    FsControl.Pip -> pipControl()
+                                    FsControl.Looks -> looksControl()
+                                }
+                            }
+                            if (inside.size >= 2) Box {
+                                OverlayTile(
+                                    "More controls", enabled, ctl, filled = settingsMenu,
+                                    // The speed, quality and captions cards hang from this button when those are inside it.
+                                    modifier = Modifier.onGloballyPositioned { c ->
+                                        if (FsControl.Quality in inside) dropAnchors[1] = c
+                                        if (FsControl.Speed in inside) dropAnchors[2] = c
+                                        if (FsControl.Captions in inside) dropAnchors[3] = c
+                                    },
+                                    onClick = { touched(); settingsMenu = true },
+                                ) { ink -> Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(ctl * 0.55f)) }
+                                DropdownMenu(expanded = settingsMenu, onDismissRequest = { settingsMenu = false }) {
+                                    inside.forEach { control ->
+                                        DropdownMenuItem(
+                                            text = { Text(control.title) },
+                                            onClick = {
+                                                settingsMenu = false
+                                                touched()
+                                                when (control) {
+                                                    FsControl.Speed -> if (!toggleDrop(DropKind.Speed, 2)) state.sheet = PlayerSheet.Speed
+                                                    FsControl.Captions -> { state.captions.turn(true); if (!toggleDrop(DropKind.Captions, 3)) state.sheet = PlayerSheet.Captions }
+                                                    FsControl.Audio -> state.sheet = PlayerSheet.Audio
+                                                    FsControl.Quality -> if (!toggleDrop(DropKind.Quality, 1)) state.sheet = PlayerSheet.Quality
+                                                    FsControl.Pip -> { controlsVisible = false; if (pip?.enter(state.videoAspect) == false) state.actionMessage = str(R.string.video_pip_off) }
+                                                    FsControl.Looks -> looksOpen = !looksOpen
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (fullscreen) {
                             OverlayTile("Aspect ratio", enabled, 34.dp, onClick = { touched(); Haptics.fire(Haptics.Kind.TICK, Haptics.Category.PLAYER); aspectNote = state.cycleAspect().label }) { ink ->
                                 AspectIcon(ink, Modifier.size(21.dp))
                             }
@@ -671,23 +778,6 @@ fun VideoContent(
                         OverlayTile(stringResource(if (fullscreen) R.string.video_exit_fullscreen else R.string.video_fullscreen), enabled, 34.dp, onClick = onToggleFullscreen) { ink ->
                             Icon(if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, null, tint = ink, modifier = Modifier.size(21.dp))
                         }
-                    }
-                    if (fullscreen) {
-                        Scrubber(
-                            segments = if (SponsorBlock.enabled) state.segments.filter { it.action != SponsorBlock.Action.Off } else emptyList(),
-                            positionMs = state.positionMs,
-                            bufferedMs = state.bufferedMs,
-                            durationMs = state.durationMs,
-                            enabled = enabled,
-                            onPreview = { scrubPreview = it; touched() },
-                            onSeek = { scrubPreview = null; state.seekTo(it); touched() },
-                            // As the portrait playback head draws it.
-                            track = Color.White.copy(alpha = 0.32f),
-                            buffered = Color.White.copy(alpha = 0.45f),
-                            played = MaterialTheme.colorScheme.primary,
-                            trackHeight = 3.dp,
-                            chapters = state.details?.chapters.orEmpty().map { it.startMs },
-                        )
                     }
                 }
                 if (fullscreen) {
@@ -1395,7 +1485,7 @@ fun QualitySheet(state: PlayerState, onDismiss: () -> Unit) {
             state.setQuality(null); onDismiss()
         }
         details.qualities.forEach { h ->
-            QualityRow("${h}p", qualityTag(h), chosen == h) { state.setQuality(h); onDismiss() }
+            QualityRow("${h}p", qualityTag(details, h), chosen == h) { state.setQuality(h); onDismiss() }
         }
         Spacer(Modifier.height(28.dp))
         }
@@ -1461,7 +1551,7 @@ private fun BoxScope.QualityDrop(state: PlayerState, open: Boolean, anchor: Rect
         rows.forEach { h ->
             DropRow(
                 title = if (h == null) stringResource(R.string.video_quality_auto) else "${h}p",
-                tag = if (h == null) playing else qualityTag(h),
+                tag = if (h == null) playing else qualityTag(details, h),
                 selected = picked == h,
             ) {
                 if (!open) return@DropRow
@@ -1672,6 +1762,17 @@ fun SpeedSheet(state: PlayerState, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** "2.4 Mbps": what a height needs to stream, when the video's streams say. */
+internal fun mbpsLabel(details: VideoDetails?, height: Int): String? {
+    val kbps = details?.bitrates?.get(height) ?: return null
+    val mbps = kbps / 1000.0
+    return String.format(java.util.Locale.US, if (mbps >= 10) "%.0f Mbps" else "%.1f Mbps", mbps)
+}
+
+/** The tag of a quality row: its name (HD, 4K…) and what it needs to stream. */
+internal fun qualityTag(details: VideoDetails?, height: Int): String? =
+    listOfNotNull(qualityTag(height), mbpsLabel(details, height)).joinToString(" · ").ifBlank { null }
 
 internal fun qualityTag(height: Int): String? = when {
     height >= 2160 -> "4K"

@@ -999,7 +999,7 @@ private fun BarQualityList(bar: PlayerBarState, player: PlayerState, gate: () ->
                     val ink = if (selected) c.onPrimary else c.onSurface
                     Text(h?.let { "${it}p" } ?: stringResource(R.string.bar_quality_auto), color = ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     val note = if (h == null) (player.decodedHeight ?: details.quality?.removeSuffix("p")?.toIntOrNull())?.let { " · " + stringResource(R.string.bar_quality_now, it) }
-                    else qualityNote(h)?.let { " · $it" }
+                    else listOfNotNull(qualityNote(h), mbpsLabel(details, h)).joinToString(" · ").ifBlank { null }?.let { " · $it" }
                     if (note != null) {
                         Text(note, color = if (selected) c.onPrimary.copy(alpha = 0.8f) else c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }

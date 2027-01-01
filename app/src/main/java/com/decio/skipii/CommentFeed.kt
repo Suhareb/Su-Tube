@@ -226,7 +226,37 @@ object CommentFeed {
             repliesToken = repliesToken?.takeIf { replyCount > 0 },
             liked = false,
             isCreator = r.optBoolean("authorIsChannelOwner"),
+            gif = findAttachedGif(r.optJSONObject("contentText")),
         )
+    }
+
+    private val GIF_URL = Regex("""https?://[^\s"]*(giphy\.com|tenor\.com|\.gif)[^\s"]*""", RegexOption.IGNORE_CASE)
+
+    /**
+     * A GIF YouTube attached to a comment. Besides links in the words, the content can carry it as an image run
+     * (`attachmentRuns` → `element.type.imageType.image.sources`) or as a bare url; any picture there that is
+     * a Giphy/Tenor/.gif address, or a large attached image, is taken.
+     */
+    private fun findAttachedGif(content: JSONObject?): String? {
+        content ?: return null
+        val runs = content.optJSONArray("attachmentRuns")
+        if (runs != null) for (i in 0 until runs.length()) {
+            val image = runs.optJSONObject(i)?.optJSONObject("element")?.optJSONObject("type")
+                ?.optJSONObject("imageType")?.optJSONObject("image") ?: continue
+            val sources = image.optJSONArray("sources") ?: continue
+            var best: String? = null
+            var bestWidth = 0
+            for (j in 0 until sources.length()) {
+                val s = sources.optJSONObject(j) ?: continue
+                val url = s.optString("url").takeIf { it.startsWith("http") } ?: continue
+                val w = s.optInt("width", 0)
+                if (best == null || w >= bestWidth) { best = url; bestWidth = w }
+            }
+            val layout = runs.optJSONObject(i).optJSONObject("element").optJSONObject("properties")
+                ?.optJSONObject("layoutProperties")?.optJSONObject("width")?.optInt("value", 0) ?: 0
+            if (best != null && (layout >= 100 || bestWidth >= 100 || GIF_URL.containsMatchIn(best))) return best
+        }
+        return content.collectStrings("url").firstOrNull { GIF_URL.containsMatchIn(it) }
     }
 
     private fun parseComment(vm: JSONObject, entities: Map<String, JSONObject>, repliesToken: String?): Comment? {
@@ -250,6 +280,7 @@ object CommentFeed {
             repliesToken = repliesToken?.takeIf { replyCount > 0 },
             liked = state?.optString("likeState") == "TOOLBAR_LIKE_STATE_LIKED",
             isCreator = author?.optBoolean("isCreator") == true,
+            gif = findAttachedGif(props.optJSONObject("content")),
         )
     }
 }

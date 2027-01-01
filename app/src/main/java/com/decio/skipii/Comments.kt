@@ -989,7 +989,10 @@ private fun CommentRow(
             LaunchedEffect(comment.id, CommentTranslation.target) { if (CommentTranslation.enabled) CommentTranslation.request(comment) }
             val shownText = CommentTranslation.textFor(comment) ?: comment.text
             // A GIF comment (its picture's link in the words): the link comes out of the words, the picture goes under them.
-            val gif = remember(comment.text, CommentPrefs.gifs) { if (CommentPrefs.gifs) GifLinks.find(comment.text) else null }
+            val gif = remember(comment.text, comment.gif, CommentPrefs.gifs) {
+                if (!CommentPrefs.gifs) null
+                else comment.gif?.let { GifLinks.find(it) ?: GifLink(it, it, null) } ?: GifLinks.find(comment.text)
+            }
             val words = if (gif != null) shownText.replace(gif.raw, "").trim() else shownText
             val body = remember(words, c.primary) { linkedComment(words, c.primary, context, seek) }
             if (words.isNotBlank() || gif == null) Text(
